@@ -1,4 +1,4 @@
-# 我的 VPN｜架构决策
+# WayGrant｜架构决策
 
 本文解释已经采纳的结构和取舍。准确模块位置见[架构概览](architecture.md)，业务约束见[需求基线](requirements.md)，完成状态及验证范围只在[实施计划](implementation-plan.md)维护。
 

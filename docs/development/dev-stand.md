@@ -6,7 +6,7 @@
 
 dev-stand 是保留的通用 Docker Compose QA 工具链，运行 Mini Shop、PostgreSQL、Redis、本地 Remnawave Panel、Remnawave Subscription Page 和上游测试夹具。
 
-> 本文保留上游开发环境说明。本项目日常开发和验收使用[项目隔离开发环境](project-local.md)及 `my-vps-obj` 专属 Docker context/project，不直接运行上游环境命令替换它。上游订阅、支付和奖励夹具不属于当前 MVP 的业务数据；无真实 Node 时，面板测试不能证明实际流量、独享出口或旧连接停用。
+> 本文保留上游开发环境说明。本项目日常开发和验收使用[项目隔离开发环境](project-local.md)及 `waygrant` Compose 项目及已核实的本机 Docker context，不直接运行上游环境命令替换它。上游订阅、支付和奖励夹具不属于当前 MVP 的业务数据；无真实 Node 时，面板测试不能证明实际流量、独享出口或旧连接停用。
 
 ## 先选择环境
 

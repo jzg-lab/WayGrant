@@ -91,7 +91,7 @@ def test_backup_worker_creates_archive_with_db_dump_and_compose_snapshot(tmp_pat
     assert result.archive_path.is_file()
     assert result.db_dump_included is True
     assert result.compose_files_count == 4
-    assert re.fullmatch(r"minishop-\d{8}-\d{2}-\d{2}\.zip", result.archive_path.name)
+    assert re.fullmatch(r"waygrant-\d{8}-\d{2}-\d{2}\.zip", result.archive_path.name)
     assert not old_archive.exists()
     bot.send_document.assert_awaited_once()
     send_kwargs = bot.send_document.await_args.kwargs
@@ -105,6 +105,7 @@ def test_backup_worker_creates_archive_with_db_dump_and_compose_snapshot(tmp_pat
         archived_tariffs = archive.read("database/tariffs.json")
 
     assert "database/shop.dump" in names
+    assert manifest["app"] == "waygrant"
     assert archived_tariffs == tariffs_path.read_bytes()
     assert "compose/docker-compose.yml" in names
     assert "compose/.env" in names
@@ -405,4 +406,4 @@ def test_manual_backup_survives_telegram_failure_but_scheduled_backup_reports_it
     assert any("Telegram" in warning for warning in result.warnings)
     with pytest.raises(RuntimeError, match="Telegram unavailable"):
         asyncio.run(worker.create_and_send_backup())
-    assert len(list(Path(settings.BACKUP_DIR).glob("minishop-*.zip"))) == 1
+    assert len(list(Path(settings.BACKUP_DIR).glob("waygrant-*.zip"))) == 1

@@ -191,7 +191,7 @@ def test_unknown_gate_survives_reconnect_but_allows_pause_ban_and_metering() -> 
                 "user": {
                     "uuid": reference,
                     "username": connection.username,
-                    "description": f"my_vps_obj:service:{service.id}",
+                    "description": f"waygrant:service:{service.id}",
                     "activeInternalSquads": [{"uuid": G1}],
                     "trafficLimitStrategy": "NO_RESET",
                     "userTraffic": {"usedTrafficBytes": 123, "lifetimeUsedTrafficBytes": 123},

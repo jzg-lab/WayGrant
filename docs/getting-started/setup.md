@@ -2,7 +2,7 @@
 
 <a id="быстрый-запуск"></a>
 
-本页是 **my_vps_obj 二开项目**的启动入口。先读[接手说明](../handoff.md)、[需求基线](../requirements.md)与[统一管理台指南](../admin-console-guide.md)，再从[隔离项目开发环境](../development/project-local.md)运行当前仓库源码。一期由管理员人工开通，一个账号持有多份独立服务，不接支付。
+本页是 **WayGrant 项目**的启动入口。先读[接手说明](../handoff.md)、[需求基线](../requirements.md)与[统一管理台指南](../admin-console-guide.md)，再从[隔离项目开发环境](../development/project-local.md)运行当前仓库源码。一期由管理员人工开通，一个账号持有多份独立服务，不接支付。
 
 上游安装器、公开 Minishop 镜像和上游仓库克隆不会自动包含本项目改造，不能用于替换当前二开站点。已有环境先核对源码、配置、Docker context 与验收记录，不把首次安装步骤重放到正在使用的工作树或数据卷。
 

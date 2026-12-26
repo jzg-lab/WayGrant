@@ -4,11 +4,11 @@ if (-not $env:IMAGE_TAG) {
     throw "Set IMAGE_TAG to the release tag you want to build and push"
 }
 
-$imageRegistriesRaw = if ($env:IMAGE_REGISTRIES) { $env:IMAGE_REGISTRIES } else { "docker.io" }
+$imageRegistriesRaw = if ($env:IMAGE_REGISTRIES) { $env:IMAGE_REGISTRIES } else { "ghcr.io" }
 $imageRegistries = @($imageRegistriesRaw -split "[,;\s]+" | Where-Object { $_ })
-$imageNamespace = if ($env:IMAGE_NAMESPACE) { $env:IMAGE_NAMESPACE } else { "3252a8" }
+$imageNamespace = if ($env:IMAGE_NAMESPACE) { $env:IMAGE_NAMESPACE } else { "jzg-lab" }
 $imageTag = $env:IMAGE_TAG
-$imagePrefix = if ($env:IMAGE_PREFIX) { $env:IMAGE_PREFIX } else { "remnawave-minishop" }
+$imagePrefix = if ($env:IMAGE_PREFIX) { $env:IMAGE_PREFIX } else { "waygrant" }
 $dockerfile = if ($env:DOCKERFILE) { $env:DOCKERFILE } else { "deploy/docker/Dockerfile" }
 $targetsRaw = if ($env:TARGETS) { $env:TARGETS } else { "backend,worker,frontend" }
 $targets = @($targetsRaw -split "[,;\s]+" | Where-Object { $_ })

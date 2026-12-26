@@ -179,6 +179,13 @@ describe("service change retries", () => {
     await expect(submitServiceChange(api, cache, "one", body)).rejects.toThrow("unavailable");
     expect(api).not.toHaveBeenCalled();
   });
+  it("keeps the pending request id when upgrading to WayGrant", () => {
+    const cache = storage();
+    cache.setItem("my-vps-service-change:17:one", JSON.stringify(body));
+    expect(pendingServiceChange(cache, 17, "one")).toEqual(body);
+    expect(cache.getItem("my-vps-service-change:17:one")).toBeNull();
+    expect(cache.getItem("waygrant-service-change:17:one")).toBe(JSON.stringify(body));
+  });
   it("rejects corrupt persisted requests without issuing a fresh operation", () => {
     const cache = storage();
     cache.setItem(

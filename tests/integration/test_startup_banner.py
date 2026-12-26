@@ -32,8 +32,8 @@ class StartupBannerTests(unittest.TestCase):
                 self.assertIn(f"container :: {service.upper()}", output)
                 self.assertIn("image tag :: test-tag", output)
                 self.assertIn("commit :: abc1234", output)
-                self.assertIn("remnawave-minishop", output)
-                self.assertIn("███", output)
+                self.assertIn("https://github.com/jzg-lab/WayGrant", output)
+                self.assertNotIn("remnawave-minishop", output)
                 self.assertNotIn("в", output)
 
     def test_startup_banner_expands_latest_and_dev_tags(self):

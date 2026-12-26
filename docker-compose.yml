@@ -1,11 +1,13 @@
+name: waygrant
+
 services:
   frontend:
-    container_name: remnawave-minishop-frontend
+    container_name: waygrant-frontend
     build:
       context: .
       dockerfile: deploy/docker/Dockerfile
       target: frontend
-    image: 3252a8/remnawave-minishop-frontend:${IMAGE_TAG:-latest}
+    image: ghcr.io/jzg-lab/waygrant-frontend:${IMAGE_TAG:-latest}
     restart: unless-stopped
     # Run with a real init (tini) as PID 1 so healthcheck child processes are
     # reaped. nginx's master only waits on its own workers, not adopted
@@ -24,7 +26,7 @@ services:
       backend:
         condition: service_healthy
     networks:
-      - remnawave-minishop
+      - waygrant
     ports:
       - '127.0.0.1:${FRONTEND_PORT:-8082}:80'
     healthcheck:
@@ -36,12 +38,12 @@ services:
       start_interval: 2s
 
   backend:
-    container_name: remnawave-minishop-backend
+    container_name: waygrant-backend
     build:
       context: .
       dockerfile: deploy/docker/Dockerfile
       target: backend
-    image: 3252a8/remnawave-minishop-backend:${IMAGE_TAG:-latest}
+    image: ghcr.io/jzg-lab/waygrant-backend:${IMAGE_TAG:-latest}
     restart: unless-stopped
     # Run with a real init (tini) as PID 1 so the healthcheck process is reaped.
     # The app's PID 1 (python) does not reap orphans, so each healthcheck run
@@ -66,7 +68,7 @@ services:
       - shop-data:/app/data
       - ${COMPOSE_BACKUP_SOURCE:-.}:/app/compose-source:${COMPOSE_RESTORE_MODE:-rw}
     networks:
-      - remnawave-minishop
+      - waygrant
     ports:
       - '127.0.0.1:${WEB_SERVER_PORT:-8080}:8080'
     healthcheck:
@@ -78,12 +80,12 @@ services:
       start_interval: 3s
 
   worker:
-    container_name: remnawave-minishop-worker
+    container_name: waygrant-worker
     build:
       context: .
       dockerfile: deploy/docker/Dockerfile
       target: worker
-    image: 3252a8/remnawave-minishop-worker:${IMAGE_TAG:-latest}
+    image: ghcr.io/jzg-lab/waygrant-worker:${IMAGE_TAG:-latest}
     restart: unless-stopped
     # Real init (tini) as PID 1 for proper signal forwarding / zombie reaping.
     init: true
@@ -104,11 +106,11 @@ services:
       - shop-data:/app/data
       - ${COMPOSE_BACKUP_SOURCE:-.}:/app/compose-source:ro
     networks:
-      - remnawave-minishop
+      - waygrant
 
   migrate:
-    container_name: remnawave-minishop-migrate
-    image: 3252a8/remnawave-minishop-backend:${IMAGE_TAG:-latest}
+    container_name: waygrant-migrate
+    image: ghcr.io/jzg-lab/waygrant-backend:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: deploy/docker/Dockerfile
@@ -129,11 +131,11 @@ services:
     volumes:
       - shop-data:/app/data
     networks:
-      - remnawave-minishop
+      - waygrant
 
   postgres:
     image: postgres:17.11
-    container_name: remnawave-minishop-postgres
+    container_name: waygrant-postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
@@ -142,7 +144,7 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql/data
     networks:
-      - remnawave-minishop
+      - waygrant
     healthcheck:
       test:
         [
@@ -157,13 +159,13 @@ services:
 
   redis:
     image: redis:7-alpine
-    container_name: remnawave-minishop-redis
+    container_name: waygrant-redis
     restart: unless-stopped
     command: ['redis-server', '--appendonly', 'yes']
     volumes:
       - redis-data:/data
     networks:
-      - remnawave-minishop
+      - waygrant
     healthcheck:
       test: ['CMD', 'redis-cli', 'ping']
       interval: 5s
@@ -173,13 +175,13 @@ services:
       start_interval: 1s
 
 networks:
-  remnawave-minishop:
-    name: remnawave-minishop-network
+  waygrant:
+    name: waygrant-network
 
 volumes:
   postgres-data:
-    name: remnawave-minishop-db-data
+    name: ${WAYGRANT_VOLUME_PREFIX:-remnawave-minishop}-db-data
   redis-data:
-    name: remnawave-minishop-redis-data
+    name: ${WAYGRANT_VOLUME_PREFIX:-remnawave-minishop}-redis-data
   shop-data:
-    name: remnawave-minishop-shop-data
+    name: ${WAYGRANT_VOLUME_PREFIX:-remnawave-minishop}-shop-data

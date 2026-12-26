@@ -166,7 +166,7 @@ def panel_fixture(payloads: dict[str, object]) -> tuple[PanelApiService, AsyncMo
             "user": {
                 "uuid": reference,
                 "username": f"svc{number}",
-                "description": f"my_vps_obj:service:{number:032x}",
+                "description": f"waygrant:service:{number:032x}",
                 "activeInternalSquads": [
                     {"uuid": G1 if number <= 2 else G2 if number == 3 else G3}
                 ],
@@ -233,7 +233,7 @@ class ResourcePreviewTests(IsolatedAsyncioTestCase):
             "user": {
                 "uuid": "3",
                 "username": "svc3",
-                "description": f"my_vps_obj:service:{3:032x}",
+                "description": f"waygrant:service:{3:032x}",
                 "activeInternalSquads": [G1],
                 "subscriptionUrl": SECRET,
             },
@@ -259,7 +259,7 @@ class ResourcePreviewTests(IsolatedAsyncioTestCase):
                 "user": {
                     "uuid": "3",
                     "username": "svc3",
-                    "description": f"my_vps_obj:service:{3:032x}",
+                    "description": f"waygrant:service:{3:032x}",
                 },
             },
         ):

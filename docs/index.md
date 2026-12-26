@@ -1,4 +1,4 @@
-# 我的 VPN · 文档目录
+# WayGrant · 文档目录
 
 <a id="remnawave-minishop"></a>
 

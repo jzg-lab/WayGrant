@@ -1,6 +1,6 @@
 # AGENTS.md
 
-## my_vps_obj 项目决策
+## WayGrant 项目决策
 
 新窗口和智能体先读[项目接手指南](docs/handoff.md)，再读[需求](docs/requirements.md)、[统一管理台实施指南](docs/admin-console-guide.md)、[产品设计](docs/product-design.md)及[实施计划第 14 节](docs/implementation-plan.md#14-统一管理台执行追踪2026-10-24)。遵循第一性原理，采用最小且完整的修改；区分已验证行为与拟议行为。业务规则未确定时，先询问再实现。
 

@@ -1,4 +1,4 @@
-APP_REPOSITORY_URL = "https://minishop.minidoc.cc/"
+APP_REPOSITORY_URL = "https://github.com/jzg-lab/WayGrant"
 DEV_MOCK_END_MARKER = "<!-- WEBAPP_DEV_MOCK_END -->"
 DEV_MOCK_START_MARKER = "<!-- WEBAPP_DEV_MOCK_START -->"
 ROBOTS_TX = """User-agent: *

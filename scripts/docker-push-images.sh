@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-IMAGE_REGISTRY="${IMAGE_REGISTRY:-docker.io}"
-IMAGE_NAMESPACE="${IMAGE_NAMESPACE:-3252a8}"
+IMAGE_REGISTRY="${IMAGE_REGISTRY:-ghcr.io}"
+IMAGE_NAMESPACE="${IMAGE_NAMESPACE:-jzg-lab}"
 IMAGE_TAG="${IMAGE_TAG:?Set IMAGE_TAG to the release tag you want to push}"
-IMAGE_PREFIX="${IMAGE_PREFIX:-remnawave-minishop}"
+IMAGE_PREFIX="${IMAGE_PREFIX:-waygrant}"
 
 push_image() {
   local target="$1"

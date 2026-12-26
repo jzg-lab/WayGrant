@@ -1,3 +1,4 @@
+import { readPendingRequest } from "./pendingRequest";
 import {
   replacementAvailable,
   replacementSnapshot,
@@ -11,7 +12,7 @@ export type PendingReplacement = {
   snapshot: string;
   write: ReplacementWrite;
 };
-const key = (serviceId: string) => `my-vps-exit-replacement:${serviceId}`;
+const key = (serviceId: string) => `waygrant-exit-replacement:${serviceId}`;
 
 export function replacementRejected(failure: unknown): boolean {
   if (!failure || typeof failure !== "object" || !("error" in failure)) return false;
@@ -211,7 +212,7 @@ export function readPendingReplacement(
   serviceId: string,
   userId: number
 ): PendingReplacement | null {
-  const raw = storage.getItem(key(serviceId));
+  const raw = readPendingRequest(storage, key(serviceId));
   if (raw === null) return null;
   let value: unknown;
   try {

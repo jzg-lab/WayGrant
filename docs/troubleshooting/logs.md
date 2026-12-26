@@ -14,7 +14,7 @@
 
 ```bash
 project_compose() {
-  docker compose --project-name my-vps-obj --env-file .env.project-dev \
+  docker compose --project-name waygrant --env-file .env.project-dev \
     -f docker-compose-dev.yml -f docker-compose.remnawave-dev.yml \
     -f docker-compose.project-dev.yml --profile seed "$@"
 }

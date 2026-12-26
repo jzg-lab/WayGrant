@@ -146,7 +146,7 @@ async def _prepare_locked(
                 default_traffic_limit_strategy="NO_RESET",
                 specific_squad_uuids=squads,
                 hwid_device_limit=0,
-                description=f"my_vps_obj:service:{service.id}",
+                description=connection.panel_description,
                 status="DISABLED",
             )
             # Creation success (including dry-run) is not evidence of a real identity.

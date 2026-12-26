@@ -4,10 +4,10 @@ if (-not $env:IMAGE_TAG) {
     throw "Set IMAGE_TAG to the release tag you want to push"
 }
 
-$imageRegistry = if ($env:IMAGE_REGISTRY) { $env:IMAGE_REGISTRY } else { "docker.io" }
-$imageNamespace = if ($env:IMAGE_NAMESPACE) { $env:IMAGE_NAMESPACE } else { "3252a8" }
+$imageRegistry = if ($env:IMAGE_REGISTRY) { $env:IMAGE_REGISTRY } else { "ghcr.io" }
+$imageNamespace = if ($env:IMAGE_NAMESPACE) { $env:IMAGE_NAMESPACE } else { "jzg-lab" }
 $imageTag = $env:IMAGE_TAG
-$imagePrefix = if ($env:IMAGE_PREFIX) { $env:IMAGE_PREFIX } else { "remnawave-minishop" }
+$imagePrefix = if ($env:IMAGE_PREFIX) { $env:IMAGE_PREFIX } else { "waygrant" }
 
 function Push-Image {
     param([string]$Target)

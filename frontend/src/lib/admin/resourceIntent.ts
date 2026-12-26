@@ -1,3 +1,4 @@
+import { readPendingRequest } from "./pendingRequest";
 import { writable } from "svelte/store";
 import type { ApiClient } from "$lib/webapp/publicApi";
 import { unwrap } from "$lib/webapp/publicApi";
@@ -172,9 +173,9 @@ export function validResourceChange(value: unknown): value is ResourceChange {
       return false;
   }
 }
-const storageKey = (actorId: number) => `my-vps-resource-intent:${actorId}`;
+const storageKey = (actorId: number) => `waygrant-resource-intent:${actorId}`;
 export function readResourceIntent(storage: Storage, actorId: number): ResourceStart | null {
-  const raw = storage.getItem(storageKey(actorId));
+  const raw = readPendingRequest(storage, storageKey(actorId));
   if (raw === null) return null;
   const body: unknown = JSON.parse(raw);
   if (

@@ -63,7 +63,7 @@ async def get_telegram_oauth_http_session(settings: Settings) -> ClientSession:
             connector=connector,
             timeout=ClientTimeout(total=TELEGRAM_OAUTH_HTTP_TIMEOUT_SECONDS),
             headers={
-                "User-Agent": "remnawave-minishop/telegram-oauth",
+                "User-Agent": "waygrant/telegram-oauth",
                 "Accept": "application/json",
             },
         )

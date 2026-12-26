@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-IMAGE_REGISTRIES="${IMAGE_REGISTRIES:-docker.io}"
-IMAGE_NAMESPACE="${IMAGE_NAMESPACE:-3252a8}"
+IMAGE_REGISTRIES="${IMAGE_REGISTRIES:-ghcr.io}"
+IMAGE_NAMESPACE="${IMAGE_NAMESPACE:-jzg-lab}"
 IMAGE_TAG="${IMAGE_TAG:?Set IMAGE_TAG to the release tag you want to build and push}"
-IMAGE_PREFIX="${IMAGE_PREFIX:-remnawave-minishop}"
+IMAGE_PREFIX="${IMAGE_PREFIX:-waygrant}"
 DOCKERFILE="${DOCKERFILE:-deploy/docker/Dockerfile}"
 TARGETS="${TARGETS:-backend worker frontend}"
 REMNAWAVE_MINISHOP_BUILD_PROVENANCE="${REMNAWAVE_MINISHOP_BUILD_PROVENANCE:-custom}"

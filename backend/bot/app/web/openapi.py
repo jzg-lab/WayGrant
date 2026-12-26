@@ -290,7 +290,7 @@ def generate_openapi() -> dict[str, Any]:
     return {
         "openapi": "3.1.0",
         "info": {
-            "title": "Remnawave Minishop HTTP API",
+            "title": "WayGrant HTTP API",
             "version": "0.1.0",
             "description": ("从实际 aiohttp 路由生成的核心与内置 Mini App HTTP API。"),
         },

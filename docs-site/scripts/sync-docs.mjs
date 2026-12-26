@@ -8,12 +8,12 @@ const sourceDir = path.join(repoRoot, 'docs');
 const outputDir = path.join(siteRoot, 'src', 'content', 'docs');
 
 const descriptions = {
-  '../CHANGELOG.md': 'Remnawave Minishop 的发布历史、版本日期及开发分支变更。',
+  '../CHANGELOG.md': 'WayGrant 的发布历史、版本日期及开发分支变更。',
   'api/index.md': '网站和后台 HTTP API、OpenAPI 规范、域事件与扩展入口。',
   'index.md': '本项目中文文档入口：一期范围、进度、使用流程和验收边界。',
   'getting-started/overview.md': '项目组件及用户和管理员的一期流程。',
   'getting-started/system-requirements.md': 'VPS、Docker、网络和外部依赖的系统要求。',
-  'getting-started/setup.md': '通过安装向导和 Docker Compose 启动 Minishop。',
+  'getting-started/setup.md': '启动 WayGrant 隔离开发环境。',
   'getting-started/configuration.md': '初次配置 .env、登录密钥和网页管理后台。',
   'getting-started/deployment.md': 'Docker Compose、反向代理、TLS、镜像、更新和备份。',
   'configuration/security.md': '密钥、公开地址、管理员权限及 Minishop 安全基础。',
@@ -299,7 +299,7 @@ function extraFrontmatter(sourceRelativePath) {
     'hero:',
     '  tagline: "一个账号管理多份独立服务：套餐、服务状态、人工开通与客户端教程。"',
     '  image:',
-    '    html: \'<img class="minishop-hero-screenshot" src="/remnawave-minishop.webp" alt="Remnawave Minishop 界面" width="1920" height="1080" loading="eager" decoding="async" />\'',
+    '    html: \'<img class="minishop-hero-screenshot" src="/remnawave-minishop.webp" alt="WayGrant 界面" width="1920" height="1080" loading="eager" decoding="async" />\'',
     '  actions:',
     '    - text: "查看演示"',
     '      link: /demo/home',
@@ -325,7 +325,7 @@ function frontmatter({ title, description, sourceRelativePath }) {
   const branch = process.env.DOCS_BRANCH ?? process.env.CF_PAGES_BRANCH ??
     process.env.CI_COMMIT_BRANCH ?? process.env.GITHUB_REF_NAME ??
     process.env.VERCEL_GIT_COMMIT_REF ?? process.env.BRANCH ?? 'main';
-  const editUrl = `https://gitlab.com/3252a8/remnawave-minishop/-/edit/${encodeURIComponent(branch)}/${editPath}`;
+  const editUrl = `https://github.com/jzg-lab/WayGrant/edit/${encodeURIComponent(branch)}/${editPath}`;
   return [
     '---',
     `title: ${yamlString(title)}`,

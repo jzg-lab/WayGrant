@@ -90,7 +90,7 @@ async def service_squads(session: AsyncSession, service: UserService) -> list[st
 def owns_identity(remote: dict[str, Any], connection: ServiceConnection) -> bool:
     return (
         remote.get("username") == connection.username
-        and remote.get("description") == f"my_vps_obj:service:{connection.service_id}"
+        and connection.matches_panel_description(remote.get("description"))
         and bool(remote.get("uuid"))
         and (
             connection.panel_user_uuid is None or str(remote["uuid"]) == connection.panel_user_uuid

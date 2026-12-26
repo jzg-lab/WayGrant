@@ -1,4 +1,4 @@
-# 我的 VPN｜需求基线
+# WayGrant｜需求基线
 
 版本：v0.25
 
@@ -150,7 +150,7 @@ R18～R22 于 2026-10-24 经用户确认；R23 于 2026-10-27 确认手工标注
 
 ## 5. 当前系统与需求的关系
 
-本项目在 `my_vps_obj` 仓库维护业务网站与管理台，基于 Minishop v3.8.2 二次开发，保留 Remnawave 控制和执行层。准确版本与部署范围查看[环境记录](development/project-local.md)，实现及验收查看[实施计划](implementation-plan.md)。
+本项目在 `WayGrant` 仓库维护业务网站与管理台，基于 Minishop v3.8.2 二次开发，保留 Remnawave 控制和执行层。准确版本与部署范围查看[环境记录](development/project-local.md)，实现及验收查看[实施计划](implementation-plan.md)。
 
 初始源码评估发现：上游常规流程围绕一个主要连接身份和一份当前订阅组织，单靠配置不能满足 R03、R04。数据库可保存历史记录、普通／premium 两类额度或套餐切换，都不能替代多份独立服务。初始调查保存在[历史架构评估](archive/architecture-assessment-20261024.md)。
 

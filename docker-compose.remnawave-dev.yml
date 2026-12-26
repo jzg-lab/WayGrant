@@ -58,7 +58,7 @@ services:
     volumes:
       - remnawave-dev-valkey-socket:/var/run/valkey
     networks:
-      - remnawave-minishop
+      - waygrant
     ports:
       - "127.0.0.1:${REMNAWAVE_DEV_PANEL_PORT:-3000}:3000"
       - "127.0.0.1:${REMNAWAVE_DEV_METRICS_PORT:-3001}:3001"
@@ -88,7 +88,7 @@ services:
     volumes:
       - remnawave-dev-db-data:/var/lib/postgresql/data
     networks:
-      - remnawave-minishop
+      - waygrant
     ports:
       - "127.0.0.1:${REMNAWAVE_DEV_DB_PORT:-6767}:5432"
     healthcheck:
@@ -111,7 +111,7 @@ services:
     volumes:
       - remnawave-dev-valkey-socket:/var/run/valkey
     networks:
-      - remnawave-minishop
+      - waygrant
     healthcheck:
       test: ["CMD", "valkey-cli", "-s", "/var/run/valkey/valkey.sock", "ping"]
       interval: 3s
@@ -133,7 +133,7 @@ services:
       MARZBAN_LEGACY_LINK_ENABLED: "false"
       TRUST_PROXY: "1"
     networks:
-      - remnawave-minishop
+      - waygrant
     ports:
       - "127.0.0.1:${REMNAWAVE_DEV_SUBSCRIPTION_PORT:-3010}:3010"
     depends_on:
@@ -155,7 +155,7 @@ services:
     volumes:
       - ./deploy/dev/seed-remnawave.sql:/seed/seed-remnawave.sql:ro
     networks:
-      - remnawave-minishop
+      - waygrant
     command: ["sh", "-ec", "psql -v ON_ERROR_STOP=1 -f /seed/seed-remnawave.sql"]
     depends_on:
       remnawave:
@@ -163,7 +163,7 @@ services:
 
   dev-seed:
     image: postgres:17.11
-    container_name: remnawave-minishop-dev-seed
+    container_name: waygrant-dev-seed
     profiles:
       - seed
     env_file:
@@ -177,7 +177,7 @@ services:
     volumes:
       - ./deploy/dev/seed-minishop.sql:/seed/seed-minishop.sql:ro
     networks:
-      - remnawave-minishop
+      - waygrant
     command: ["sh", "-ec", "psql -v ON_ERROR_STOP=1 -f /seed/seed-minishop.sql"]
     depends_on:
       migrate:
@@ -185,7 +185,7 @@ services:
 
   dev-mock-data:
     image: postgres:17.11
-    container_name: remnawave-minishop-dev-mock-data
+    container_name: waygrant-dev-mock-data
     profiles:
       - mock-data
     env_file:
@@ -200,7 +200,7 @@ services:
       - ./deploy/dev/seed-minishop-mock-data.sql:/seed/seed-minishop-mock-data.sql:ro
       - ./deploy/dev/seed-remnawave-mock-data.sql:/seed/seed-remnawave-mock-data.sql:ro
     networks:
-      - remnawave-minishop
+      - waygrant
     command:
       - sh
       - -ec
@@ -215,7 +215,7 @@ services:
         condition: service_completed_successfully
 
   advertising-mock-data:
-    image: 3252a8/remnawave-minishop-backend:${IMAGE_TAG:-latest}
+    image: ghcr.io/jzg-lab/waygrant-backend:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: deploy/docker/Dockerfile
@@ -227,16 +227,16 @@ services:
       POSTGRES_HOST: postgres
       REDIS_URL: redis://redis:6379/0
       MINISHOP_PLUGIN_SAFE_MODE: '1'
-    networks: [remnawave-minishop]
+    networks: [waygrant]
     depends_on:
       dev-mock-data:
         condition: service_completed_successfully
 
 volumes:
-  remnawave-minishop-db-data:
-    name: ${DEV_MINISHOP_DB_VOLUME:-remnawave-minishop-runes-dev-db-data}
-  remnawave-minishop-redis-data:
-    name: ${DEV_MINISHOP_REDIS_VOLUME:-remnawave-minishop-runes-dev-redis-data}
+  waygrant-db-data:
+    name: ${DEV_MINISHOP_DB_VOLUME:-waygrant-runes-dev-db-data}
+  waygrant-redis-data:
+    name: ${DEV_MINISHOP_REDIS_VOLUME:-waygrant-runes-dev-redis-data}
   remnawave-dev-db-data:
     name: ${REMNAWAVE_DEV_DB_VOLUME:-remnawave-dev-db-data}
   remnawave-dev-valkey-socket:

@@ -96,7 +96,7 @@ def test_email_button_custom_icon_uses_cid_without_rendering_caption_markup(prev
         )
     )
     sent = service._send_custom_email_sync.call_args.kwargs
-    assert f"cid:telegram-emoji-{FOLDER_ID}@remnawave-minishop" in sent["html_body"]
+    assert f"cid:telegram-emoji-{FOLDER_ID}@waygrant" in sent["html_body"]
     assert any(
         image.content_id.startswith(f"telegram-emoji-{FOLDER_ID}")
         for image in sent["inline_images"]

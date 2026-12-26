@@ -26,10 +26,10 @@ export default defineConfig({
   },
   integrations: [
     starlight({
-      title: 'minishop',
+      title: 'WayGrant',
       favicon: '/favicon.png',
       description:
-        'Remnawave Minishop 的配置、部署与运维文档。',
+        'WayGrant 的配置、部署与运维文档。',
       plugins: [
         starlightThemeNova({
           nav: [
@@ -38,7 +38,7 @@ export default defineConfig({
             { label: '更新日志', href: '/changelog/' },
             { label: 'minishop PRO', href: 'https://cloud.minidoc.cc' },
             { label: 'API', href: '/api/' },
-            { label: 'GitHub', href: 'https://github.com/3252a8/remnawave-minishop' },
+            { label: 'GitHub', href: 'https://github.com/jzg-lab/WayGrant' },
             { label: 'GitLab', href: 'https://gitlab.com/3252a8/remnawave-minishop' },
             { label: 'Telegram', href: 'https://t.me/remnawave_minishop' },
             otherDocsVersion,
@@ -76,13 +76,13 @@ export default defineConfig({
           tag: 'meta',
           attrs: {
             property: 'og:site_name',
-            content: 'Remnawave Minishop Docs',
+            content: 'WayGrant Docs',
           },
         },
       ],
       sidebar: [
         {
-          label: '我的 VPN · 二开项目',
+          label: 'WayGrant · 路引',
           items: [
             { label: '项目接手指南', slug: 'reference/handoff' },
             { label: '文档维护规范', slug: 'reference/documentation' },

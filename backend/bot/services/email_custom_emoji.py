@@ -110,7 +110,7 @@ async def prepare_email_custom_emoji(
         if identifier not in attached:
             if total_bytes + len(preview) > MAX_EMAIL_EMOJI_BYTES:
                 return escaped_fallback
-            content_id = f"telegram-emoji-{identifier}@remnawave-minishop"
+            content_id = f"telegram-emoji-{identifier}@waygrant"
             attachments.append(EmailInlineImage(content_id, "image/png", preview))
             attached[identifier] = content_id
             total_bytes += len(preview)

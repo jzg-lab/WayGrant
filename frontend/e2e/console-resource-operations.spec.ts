@@ -584,7 +584,7 @@ for (const language of ["en", "ru", "zh-hans"] as const)
         expect(startWrites(fixture)[1].body).toEqual(original);
         expect((await fixture.row()).attempts).toEqual([]);
         expect(
-          await page.evaluate(() => sessionStorage.getItem("my-vps-resource-intent:910001"))
+          await page.evaluate(() => sessionStorage.getItem("waygrant-resource-intent:910001"))
         ).toBeNull();
         fixture.finish();
       });

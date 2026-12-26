@@ -5,8 +5,9 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-BACKUP_APP_ID = "remnawave-minishop"
-BACKUP_FILENAME_PREFIX = "minishop-"
+BACKUP_APP_ID = "waygrant"
+BACKUP_FILENAME_PREFIX = "waygrant-"
+BACKUP_FILENAME_PREFIXES = (BACKUP_FILENAME_PREFIX, "minishop-")
 BACKUP_FORMAT_VERSION = 1
 BACKUP_MANIFEST_NAME = "manifest.json"
 BACKUP_TARIFFS_CONFIG_MEMBER = "database/tariffs.json"

@@ -21,6 +21,7 @@ from bot.infra.redis import redis_lock
 from bot.services.backup_archive import (
     BACKUP_APP_ID,
     BACKUP_FILENAME_PREFIX,
+    BACKUP_FILENAME_PREFIXES,
     BACKUP_FORMAT_VERSION,
     BACKUP_TARIFFS_CONFIG_MEMBER,
     attach_archive_integrity,
@@ -411,7 +412,7 @@ class BackupWorker:
                 continue
             if any(path.resolve().is_relative_to(root) for root in package_roots):
                 continue
-            if path.name.startswith(f"{BACKUP_FILENAME_PREFIX}") and path.suffix == ".zip":
+            if path.name.startswith(BACKUP_FILENAME_PREFIXES) and path.suffix == ".zip":
                 continue
             destination = target_dir / relative
             destination.parent.mkdir(parents=True, exist_ok=True)
@@ -496,7 +497,11 @@ class BackupWorker:
 
         backup_dir = Path(self.settings.BACKUP_DIR).expanduser()
         archives = sorted(
-            backup_dir.glob(f"{BACKUP_FILENAME_PREFIX}*.zip"),
+            (
+                path
+                for path in backup_dir.glob("*.zip")
+                if path.name.startswith(BACKUP_FILENAME_PREFIXES)
+            ),
             key=lambda path: path.stat().st_mtime,
             reverse=True,
         )
@@ -517,7 +522,7 @@ class BackupWorker:
     def _caption(self, result: BackupResult) -> str:
         completed_at = result.completed_at.astimezone()
         lines = [
-            "Remnawave Minishop backup",
+            "WayGrant backup",
             f"Created: {completed_at.strftime('%Y-%m-%d %H:%M:%S %Z')}",
             f"Database dump: {'yes' if result.db_dump_included else 'no'}",
             f"Compose files: {result.compose_files_count}",
@@ -623,9 +628,7 @@ class BackupWorker:
         try:
             await self.bot.send_message(
                 chat_id=chat_id,
-                text=(
-                    f"Remnawave Minishop backup failed: {type(exc).__name__}. Check worker logs."
-                ),
+                text=(f"WayGrant backup failed: {type(exc).__name__}. Check worker logs."),
                 message_thread_id=self._target_thread_id(),
             )
         except Exception:

@@ -142,7 +142,7 @@ jobs:
           load: true
           pull: true
           no-cache: true
-          tags: local/remnawave-minishop-${{ matrix.target }}:security-${{ github.sha }}
+          tags: local/waygrant-${{ matrix.target }}:security-${{ github.sha }}
           build-args: |
             GITHUB_REF_NAME=${{ github.ref_name }}
             REMNAWAVE_MINISHOP_BUILD_PROVENANCE=${{ github.repository == '3252a8/remnawave-minishop' && 'official' || 'custom' }}
@@ -153,7 +153,7 @@ jobs:
         with:
           version: v0.75.0
           scan-type: image
-          image-ref: local/remnawave-minishop-${{ matrix.target }}:security-${{ github.sha }}
+          image-ref: local/waygrant-${{ matrix.target }}:security-${{ github.sha }}
           scanners: vuln
           format: sarif
           output: trivy-${{ matrix.target }}.sarif

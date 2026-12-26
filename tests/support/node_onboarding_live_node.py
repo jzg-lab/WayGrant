@@ -34,7 +34,7 @@ if TYPE_CHECKING:
 
 LOCAL_AUTHORITY = "127.0.0.1:3010"
 UPSTREAM = "http://remnawave-subscription-page:3010"
-CLIENT_IMAGE = "my-vps-obj-backend:dev"
+CLIENT_IMAGE = "waygrant-backend:dev"
 CLIENT_SUFFIX = "client-subscription"
 DIRECTORY = "onboarding-tls"
 CONTAINER_DIRECTORY = Path("/tmp/onboarding-tls")

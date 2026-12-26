@@ -1,3 +1,4 @@
+import { readPendingRequest } from "./pendingRequest";
 import type { components } from "$lib/api/openapi.generated";
 import { builtApiPath, unwrap, type ApiClient } from "$lib/webapp/publicApi";
 import { serviceErrorKey } from "./servicePlans";
@@ -243,14 +244,14 @@ export function readServiceOperations(
 }
 
 const retryKey = (serviceId: string, operationId: string) =>
-  `my-vps-operation-retry:${serviceId}:${operationId}`;
+  `waygrant-operation-retry:${serviceId}:${operationId}`;
 
 export function pendingOperationRetry(
   storage: Storage,
   serviceId: string,
   operationId: string
 ): ServiceRetryBody | null {
-  const raw = storage.getItem(retryKey(serviceId, operationId));
+  const raw = readPendingRequest(storage, retryKey(serviceId, operationId));
   if (!raw) return null;
   const body: unknown = JSON.parse(raw);
   if (

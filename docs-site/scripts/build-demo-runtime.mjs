@@ -220,7 +220,7 @@ async function appHtml() {
     />
     <meta name="robots" content="noindex, nofollow" />
     <meta name="theme-color" content="#03070b" />
-    <title>remnawave-minishop 演示</title>
+    <title>WayGrant 演示</title>
     <link
       id="app-favicon"
       rel="icon"

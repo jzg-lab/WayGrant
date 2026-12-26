@@ -369,7 +369,7 @@ class ExitNode(LiveNode):
             default_traffic_limit_bytes=65536,
             default_traffic_limit_strategy="NO_RESET",
             specific_squad_uuids=[self.squad_id],
-            description="my_vps_obj:service:" + identity,
+            description="waygrant:service:" + identity,
             status="ACTIVE",
         )
         assert created is not None and not created.get("error")

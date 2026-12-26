@@ -358,7 +358,7 @@ def test_backup_restore_service_imports_uploaded_archive_with_compact_name(tmp_p
     )
 
     assert re.fullmatch(
-        r"minishop-uploaded-\d{8}-\d{2}-\d{2}-[a-f0-9]{16}\.zip",
+        r"waygrant-uploaded-\d{8}-\d{2}-\d{2}-[a-f0-9]{16}\.zip",
         archive.name,
     )
 

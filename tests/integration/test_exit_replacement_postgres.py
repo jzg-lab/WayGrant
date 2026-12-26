@@ -481,7 +481,7 @@ def test_binding_flush_rollback_preserves_old_binding_and_candidate_hold(
                     resource_fingerprint=DIGEST,
                     panel_user_uuid=state.connection.panel_user_uuid,
                     username=state.connection.username,
-                    description=f"my_vps_obj:service:{service_id}",
+                    description=f"waygrant:service:{service_id}",
                     group_ids=[state.new_exit.squad_uuid],
                     status="DISABLED",
                     observed_at=observed,

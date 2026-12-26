@@ -280,7 +280,7 @@ def test_real_manifest_cleanup_orders_identities_before_groups_and_recovers_fail
                     {
                         "uuid": identity,
                         "username": username,
-                        "description": "my_vps_obj:service:" + identity,
+                        "description": "waygrant:service:" + identity,
                     }
                 ]
                 if identity in identities

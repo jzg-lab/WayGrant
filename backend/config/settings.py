@@ -604,7 +604,7 @@ class Settings(
     )
     WEBAPP_SERVER_HOST: str = Field(default="0.0.0.0")
     WEBAPP_SERVER_PORT: int = Field(default=8081)
-    WEBAPP_TITLE: str = Field(default="/minishop")
+    WEBAPP_TITLE: str = Field(default="WayGrant")
     WEBAPP_PRIMARY_COLOR: str = Field(default="#00fe7a")
     WEBAPP_USER_THEME_MODE_ENABLED: bool = Field(
         default=True,

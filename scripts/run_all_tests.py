@@ -228,7 +228,7 @@ class FullTestRun:
                     if (ROOT / name).exists()
                 ],
             ],
-            "networks": ["remnawave-minishop"],
+            "networks": ["waygrant"],
         }
         self.compose_path.write_text(json.dumps(config, indent=2), encoding="utf-8")
 

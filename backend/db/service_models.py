@@ -113,6 +113,16 @@ class ServiceOrder(Base):
 
 class ServiceConnection(Base):
     __tablename__ = "service_connections"
+    # Previous deployments wrote the old prefix to Panel. Existing identities must stay valid.
+    PANEL_PREFIXES = ("waygrant:service:", "my_vps_obj:service:")
+
+    @property
+    def panel_description(self) -> str:
+        return self.PANEL_PREFIXES[0] + self.service_id
+
+    def matches_panel_description(self, value: object) -> bool:
+        return any(value == prefix + self.service_id for prefix in self.PANEL_PREFIXES)
+
     __table_args__ = (
         CheckConstraint(
             "state IN ('pending', 'ready', 'error', 'revoked')",

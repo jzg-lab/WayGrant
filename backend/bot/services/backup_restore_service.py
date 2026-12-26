@@ -821,7 +821,7 @@ class BackupRestoreService:
             raise BackupArchiveError("manifest.json is not valid JSON") from exc
         if not isinstance(manifest, dict):
             raise BackupArchiveError("manifest.json must contain an object")
-        if manifest.get("app") != BACKUP_APP_ID:
+        if manifest.get("app") not in (BACKUP_APP_ID, "remnawave-minishop"):
             raise BackupArchiveError("Archive manifest belongs to another application")
         try:
             format_version = int(manifest.get("format_version") or 0)

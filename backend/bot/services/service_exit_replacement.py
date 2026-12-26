@@ -211,7 +211,7 @@ async def _decision(
             resource_fingerprint=state.request.resource_fingerprint,
             panel_user_uuid=state.connection.panel_user_uuid,
             username=state.connection.username,
-            description=f"my_vps_obj:service:{state.service.id}",
+            description=str(remote["description"]),
             group_ids=target,
             status=cast(Literal["DISABLED", "EXPIRED", "LIMITED"], remote["status"]),
             observed_at=as_utc(state.service.last_usage_sync_at),

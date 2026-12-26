@@ -178,10 +178,9 @@ COPY deploy/docker/backend-entrypoint.sh /usr/local/bin/
 RUN chmod +x /usr/local/bin/backend-entrypoint.sh
 ENTRYPOINT ["/usr/local/bin/backend-entrypoint.sh"]
 
-# GitHub source URL (disabled): https://github.com/3252a8/remnawave-minishop
-LABEL org.opencontainers.image.source="https://gitlab.com/3252a8/remnawave-minishop" \
-      org.opencontainers.image.title="remnawave-minishop-backend" \
-      org.opencontainers.image.description="Remnawave Minishop backend (Telegram bot API, web app, webhooks)." \
+LABEL org.opencontainers.image.source="https://github.com/jzg-lab/WayGrant" \
+      org.opencontainers.image.title="waygrant-backend" \
+      org.opencontainers.image.description="WayGrant backend (Telegram bot API, web app, webhooks)." \
       org.opencontainers.image.licenses="MIT"
 
 EXPOSE 8080 8081
@@ -221,10 +220,9 @@ CMD ["python", "-m", "pytest"]
 
 FROM python-base AS worker
 
-# GitHub source URL (disabled): https://github.com/3252a8/remnawave-minishop
-LABEL org.opencontainers.image.source="https://gitlab.com/3252a8/remnawave-minishop" \
-      org.opencontainers.image.title="remnawave-minishop-worker" \
-      org.opencontainers.image.description="Remnawave Minishop background worker (scheduled jobs, async tasks)." \
+LABEL org.opencontainers.image.source="https://github.com/jzg-lab/WayGrant" \
+      org.opencontainers.image.title="waygrant-worker" \
+      org.opencontainers.image.description="WayGrant background worker (scheduled jobs, async tasks)." \
       org.opencontainers.image.licenses="MIT"
 
 CMD ["python", "backend/plugin_launcher.py", "worker"]
@@ -266,10 +264,9 @@ FROM nginx:1.30.7-alpine@sha256:caf4e1e032a20f9c3c5e28fc7f25ffd768ad8677b4975c54
 
 ARG REMNAWAVE_MINISHOP_APK_REFRESH=""
 COPY deploy/docker/retry_apk.sh /tmp/retry_apk.sh
-# GitHub source URL (disabled): https://github.com/3252a8/remnawave-minishop
-LABEL org.opencontainers.image.source="https://gitlab.com/3252a8/remnawave-minishop" \
-      org.opencontainers.image.title="remnawave-minishop-frontend" \
-      org.opencontainers.image.description="Remnawave Minishop frontend (nginx serving the subscription Mini App)." \
+LABEL org.opencontainers.image.source="https://github.com/jzg-lab/WayGrant" \
+      org.opencontainers.image.title="waygrant-frontend" \
+      org.opencontainers.image.description="WayGrant frontend (nginx serving the subscription Mini App)." \
       org.opencontainers.image.licenses="MIT"
 
 COPY --from=nginx-brotli-builder /brotli-modules/ngx_http_brotli_static_module.so /usr/lib/nginx/modules/

@@ -32,7 +32,7 @@ from bot.services.panel_api_service import PanelApiService
 from tests.qa.test_remnawave_panel_contract import _panel_service, _read_env
 
 CONTEXT = "colima-my-vps-obj"
-NETWORK = "my-vps-obj-dev-network"
+NETWORK = "waygrant-dev-network"
 IMAGE = (
     "remnawave/node:3.4.2@sha256:1f97485b4bc7e4944f1ae95cc57d176376813b0022e9567b705f384f1a2e909d"
 )
@@ -411,7 +411,7 @@ class LiveNode:
         await self.docker("network", "inspect", NETWORK)
         origin = await self.container(
             "origin",
-            "my-vps-obj-backend:dev",
+            "waygrant-backend:dev",
             "--entrypoint",
             "python",
             command=("-u", "-c", ORIGIN),
@@ -734,7 +734,7 @@ class LiveNode:
                 assert users is not None
                 for user in users:
                     assert user.get("username") == "svc_" + identity
-                    assert user.get("description") == "my_vps_obj:service:" + identity
+                    assert user.get("description") == "waygrant:service:" + identity
                     # Panel 3.x normalizes numeric ids into this historical uuid key.
                     reference = user.get("uuid")
                     assert isinstance(reference, str) and reference.strip()

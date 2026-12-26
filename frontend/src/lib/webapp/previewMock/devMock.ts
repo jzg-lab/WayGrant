@@ -118,7 +118,7 @@ export function previewPeriodPlan(
 
 export const DEV_MOCK: PreviewMock = {
   config: {
-    title: "/minishop",
+    title: "WayGrant",
     primaryColor: "#00fe7a",
     logoUrl: "/webapp-default-logo.webp",
     faviconUrl: "/webapp-favicon/19b2a242e5b7bc2d/icon-180.png",
@@ -165,7 +165,7 @@ export const DEV_MOCK: PreviewMock = {
     telegramOAuthClientId: 1234567890,
     telegramOAuthRequestAccess: ["write"],
     appVersion: "dev+local",
-    appRepositoryUrl: "https://minishop.minidoc.cc/",
+    appRepositoryUrl: "https://github.com/jzg-lab/WayGrant",
     userThemeModeEnabled: true,
     themesCatalog: {
       default_theme: "dark",

@@ -248,7 +248,7 @@ export function applyPreviewMock(kind: unknown): void {
     const params = new URLSearchParams(window.location.search);
     if (params.get("visual_demo") === "1") {
       const zh = (readStoredDemoLanguage() || params.get("default_language")) === "zh-hans";
-      DEV_MOCK.config.title = zh ? "我的 VPN" : "My VPN";
+      DEV_MOCK.config.title = "WayGrant";
       DEV_MOCK.config.logoUrl = "";
       DEV_MOCK.data.user.first_name = zh ? "演示客户 01" : "Demo customer 01";
     }

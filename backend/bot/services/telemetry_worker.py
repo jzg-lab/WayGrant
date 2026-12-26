@@ -179,7 +179,7 @@ class TelemetryWorker:
         }
         properties = {
             **person_props,
-            "$lib": "remnawave-minishop",
+            "$lib": "waygrant",
             "$lib_version": version,
             "$set": person_props,
         }

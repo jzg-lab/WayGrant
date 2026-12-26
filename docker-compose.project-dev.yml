@@ -6,26 +6,26 @@ x-build-proxy: &build-proxy
 
 services:
   postgres:
-    container_name: my-vps-obj-postgres
+    container_name: waygrant-postgres
   redis:
-    container_name: my-vps-obj-redis
+    container_name: waygrant-redis
   plugin-store-init:
-    image: my-vps-obj-backend:dev
+    image: waygrant-backend:dev
     build:
       args: *build-proxy
   migrate:
-    container_name: my-vps-obj-migrate
-    image: my-vps-obj-backend:dev
+    container_name: waygrant-migrate
+    image: waygrant-backend:dev
     build:
       args: *build-proxy
   backend:
-    container_name: my-vps-obj-backend
-    image: my-vps-obj-backend:dev
+    container_name: waygrant-backend
+    image: waygrant-backend:dev
     build:
       args: *build-proxy
   worker:
-    container_name: my-vps-obj-worker
-    image: my-vps-obj-worker:dev
+    container_name: waygrant-worker
+    image: waygrant-worker:dev
     build:
       args: *build-proxy
     environment:
@@ -37,8 +37,8 @@ services:
       dev-seed:
         condition: service_completed_successfully
   frontend:
-    container_name: my-vps-obj-frontend
-    image: my-vps-obj-frontend:dev
+    container_name: waygrant-frontend
+    image: waygrant-frontend:dev
     build:
       args: *build-proxy
     depends_on:
@@ -46,36 +46,38 @@ services:
         condition: service_healthy
         restart: true
   remnawave:
-    container_name: my-vps-obj-panel
+    container_name: waygrant-panel
   remnawave-db:
-    container_name: my-vps-obj-panel-db
+    container_name: waygrant-panel-db
   remnawave-redis:
-    container_name: my-vps-obj-panel-redis
+    container_name: waygrant-panel-redis
   remnawave-subscription-page:
-    container_name: my-vps-obj-subscription-page
+    container_name: waygrant-subscription-page
   remnawave-dev-seed:
-    container_name: my-vps-obj-panel-seed
+    container_name: waygrant-panel-seed
     volumes:
       - ./deploy/dev/seed-project-panel.sql:/seed/seed-project-panel.sql:ro
     command: ["sh", "-ec", "psql -v ON_ERROR_STOP=1 -f /seed/seed-project-panel.sql"]
   dev-seed:
-    container_name: my-vps-obj-seed
+    container_name: waygrant-seed
     volumes:
       - ./deploy/dev/seed-project-accounts.sql:/seed/seed-project-accounts.sql:ro
     command: ["sh", "-ec", "psql -v ON_ERROR_STOP=1 -f /seed/seed-project-accounts.sql"]
+  advertising-mock-data:
+    image: waygrant-backend:dev
   newt:
     profiles: [external-tunnel]
 
 networks:
-  remnawave-minishop:
-    name: my-vps-obj-dev-network
+  waygrant:
+    name: waygrant-dev-network
 
 volumes:
-  remnawave-minishop-db-data:
-    name: my-vps-obj-dev-db
-  remnawave-minishop-redis-data:
-    name: my-vps-obj-dev-redis
+  waygrant-db-data:
+    name: ${WAYGRANT_DEV_VOLUME_PREFIX:-my-vps-obj-dev}-db
+  waygrant-redis-data:
+    name: ${WAYGRANT_DEV_VOLUME_PREFIX:-my-vps-obj-dev}-redis
   remnawave-dev-db-data:
-    name: my-vps-obj-dev-panel-db
+    name: ${WAYGRANT_DEV_VOLUME_PREFIX:-my-vps-obj-dev}-panel-db
   remnawave-dev-valkey-socket:
-    name: my-vps-obj-dev-panel-socket
+    name: ${WAYGRANT_DEV_VOLUME_PREFIX:-my-vps-obj-dev}-panel-socket

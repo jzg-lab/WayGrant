@@ -86,7 +86,7 @@ class AdminConsoleOperationsTests(ServiceDatabaseTestCase):
             remote: dict[str, object] = {
                 "uuid": NODE,
                 "username": connection.username,
-                "description": f"my_vps_obj:service:{service.id}",
+                "description": f"waygrant:service:{service.id}",
                 "status": "ACTIVE",
                 "expireAt": service.expires_at.isoformat(),
                 "trafficLimitBytes": service.quota_bytes,

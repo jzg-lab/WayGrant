@@ -319,7 +319,7 @@ class OnboardingScenario(LiveScenario):
         )
         root.evidence.update({"node_image_id": image["Id"], "node_image_digest": IMAGE})
         await root.docker("network", "inspect", NETWORK)
-        origin = await root.container("origin", "my-vps-obj-backend:dev", "--entrypoint", "python")
+        origin = await root.container("origin", "waygrant-backend:dev", "--entrypoint", "python")
         await root.docker("start", origin)
         root.origin_ip = await root.docker(
             "inspect",

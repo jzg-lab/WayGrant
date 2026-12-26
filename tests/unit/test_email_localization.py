@@ -324,10 +324,10 @@ def test_uploaded_webapp_logo_is_embedded_inline(tmp_path, monkeypatch):
         i18n=_i18n("en"),
     )
 
-    assert 'src="cid:webapp-logo@remnawave-minishop"' in content.html
+    assert 'src="cid:webapp-logo@waygrant"' in content.html
     assert len(content.inline_images) == 1
     inline_logo = content.inline_images[0]
-    assert inline_logo.content_id == "webapp-logo@remnawave-minishop"
+    assert inline_logo.content_id == "webapp-logo@waygrant"
     assert inline_logo.content_type == "image/png"
     assert inline_logo.data != logo_body
 
@@ -369,7 +369,7 @@ def test_uploaded_webp_logo_is_embedded_as_email_safe_png(tmp_path, monkeypatch)
         i18n=_i18n("en"),
     )
 
-    assert 'src="cid:webapp-logo@remnawave-minishop"' in content.html
+    assert 'src="cid:webapp-logo@waygrant"' in content.html
     assert len(content.inline_images) == 1
     inline_logo = content.inline_images[0]
     assert inline_logo.content_type == "image/png"

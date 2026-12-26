@@ -2,7 +2,7 @@ export const INSTALL_GUIDES_CONFIG = {
   version: "1",
   locales: ["ru", "en"],
   brandingSettings: {
-    title: "/minishop",
+    title: "WayGrant",
     logoUrl: "https://example.com/logo.svg",
     supportUrl: "https://t.me/support",
   },

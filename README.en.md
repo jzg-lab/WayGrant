@@ -1,4 +1,4 @@
-# My VPN · my_vps_obj
+# WayGrant
 
 This repository is a customized Minishop application with one website and account for customer and node administration. Each account can own multiple independent services, with separate connection identities, usage, expiry and subscription delivery. Remnawave remains the control and execution layer.
 

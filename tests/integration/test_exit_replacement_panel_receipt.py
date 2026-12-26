@@ -37,7 +37,7 @@ def test_local_panel_accepts_exact_replacement_patch_receipts() -> None:
             fixture.state["env_sha256"] = hashlib.sha256(PROJECT_ENV.read_bytes()).hexdigest()
             identity = uuid4().hex
             fixture.remember_service(identity)
-            description = "my_vps_obj:service:" + identity
+            description = "waygrant:service:" + identity
             expires = (datetime.now(UTC) + timedelta(days=2)).replace(microsecond=123000)
             created = await panel.create_panel_user(
                 username_on_panel="svc_" + identity,

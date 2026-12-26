@@ -18,6 +18,15 @@ from db.service_models import DedicatedExit, ServiceConnection, UserService
 from tests.unit.test_user_services import ServiceDatabaseTestCase, sample_terms
 
 
+def test_panel_identity_namespace_is_backward_compatible() -> None:
+    connection = ServiceConnection(service_id="abc")
+    assert connection.panel_description == "waygrant:service:abc"
+    assert connection.matches_panel_description(connection.panel_description)
+    assert connection.matches_panel_description("my_vps_obj:service:abc")
+    for value in (None, "waygrant:service:abcd", "my_vps_obj:service:def", "other:service:abc"):
+        assert not connection.matches_panel_description(value)
+
+
 def panel_fixture() -> tuple[AsyncMock, dict[str, dict[str, Any]]]:
     panel = AsyncMock(spec=PanelApiService)
     users: dict[str, dict[str, Any]] = {}

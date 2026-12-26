@@ -105,7 +105,7 @@
 
   const stableMockRuntime = initialMockRuntime();
 
-  const FALLBACK_BRAND_TITLE = "/minishop";
+  const FALLBACK_BRAND_TITLE = "WayGrant";
   const EMPTY_MOCK: WebappMockSource = {
     config: {
       ...FALLBACK_WEBAPP_CONFIG,

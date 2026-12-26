@@ -73,7 +73,7 @@ def test_build_payload_shape(settings):
     assert props["$set"]["app_version"] == props["app_version"]
     assert props["$set"]["build_provenance"] == props["build_provenance"]
     assert props["$set"]["image_modified"] == props["image_modified"]
-    assert props["$lib"] == "remnawave-minishop"
+    assert props["$lib"] == "waygrant"
 
 
 def test_payload_marks_official_images_not_modified(settings, monkeypatch):

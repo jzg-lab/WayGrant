@@ -788,7 +788,7 @@ async def bind_replacement_exit(
         observation.resource_fingerprint != state.request.resource_fingerprint
         or observation.panel_user_uuid != state.connection.panel_user_uuid
         or observation.username != state.connection.username
-        or observation.description != f"my_vps_obj:service:{state.service.id}"
+        or not state.connection.matches_panel_description(observation.description)
         or observation.group_ids != [state.new_exit.squad_uuid]
         or state.new_exit.verified_at is None
     ):

@@ -317,7 +317,7 @@ def test_identity_cleanup_keeps_numeric_and_legacy_refs_and_checks_ownership(
                     {
                         "uuid": reference,
                         "username": "svc_" + identity,
-                        "description": "my_vps_obj:service:" + identity
+                        "description": "waygrant:service:" + identity
                         if owned
                         else "another service",
                     }

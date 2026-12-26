@@ -647,12 +647,12 @@
       <a
         class="admin-version-link"
         tabindex="0"
-        href={appRepositoryUrl}
+        href="https://github.com/jzg-lab/WayGrant"
         target="_blank"
         rel="noopener noreferrer"
-        title={at("documents_list_title", {}, "Documents")}
+        title={at("project_repository", {}, "WayGrant · GitHub")}
       >
-        <span>remnawave-minishop</span>
+        <span>{at("project_name", {}, "WayGrant")}</span>
         <span>{appVersion || "dev+local"}</span>
       </a>
     </div>

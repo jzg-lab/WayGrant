@@ -1,3 +1,4 @@
+import { readPendingRequest } from "./pendingRequest";
 import type { components } from "$lib/api/openapi.generated";
 import { builtApiPath, type ApiClient } from "$lib/webapp/publicApi";
 import type { UserService } from "./servicePlans";
@@ -43,14 +44,14 @@ export function canResetUsage(service: UserService): boolean {
 }
 
 const storageKey = (userId: number, serviceId: string) =>
-  `my-vps-service-change:${userId}:${serviceId}`;
+  `waygrant-service-change:${userId}:${serviceId}`;
 
 export function pendingServiceChange(
   storage: Storage,
   userId: number,
   serviceId: string
 ): ServiceChangeBody | null {
-  const raw = storage.getItem(storageKey(userId, serviceId));
+  const raw = readPendingRequest(storage, storageKey(userId, serviceId));
   if (!raw) return null;
   const body: unknown = JSON.parse(raw);
   if (

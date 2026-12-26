@@ -1,15 +1,16 @@
+import { readPendingRequest } from "./pendingRequest";
 import type { components } from "$lib/api/openapi.generated.js";
 import { type ApiClient } from "$lib/webapp/publicApi.js";
 
 export type ServiceActivation = components["schemas"]["ServiceActivationBody"];
-const storageKey = (userId: number) => `my-vps-service-activation:${userId}`;
+const storageKey = (userId: number) => `waygrant-service-activation:${userId}`;
 
 // Keep an uncertain POST across dialog closes/reloads, so retries cannot open another service.
 export function pendingServiceActivation(
   storage: Storage,
   userId: number
 ): ServiceActivation | null {
-  const raw = storage.getItem(storageKey(userId));
+  const raw = readPendingRequest(storage, storageKey(userId));
   if (!raw) return null;
   const value: unknown = JSON.parse(raw);
   if (

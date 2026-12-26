@@ -155,6 +155,8 @@ for (const surface of ["customer", "global"] as const) {
         const toggle = page.locator(".admin-mobile-toggle");
         const exit = sidebar.locator(".admin-sidebar-brand button");
         const footer = sidebar.locator(".admin-version-link");
+        await expect(footer).toContainText("WayGrant");
+        await expect(footer).toHaveAttribute("href", "https://github.com/jzg-lab/WayGrant");
         const language = sidebar.locator(".admin-language-trigger");
         const navigation = sidebar.locator('[data-admin-section="services"]');
         await toggle.focus();

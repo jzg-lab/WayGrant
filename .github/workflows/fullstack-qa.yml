@@ -58,7 +58,7 @@ jobs:
           file: deploy/docker/Dockerfile
           target: backend
           load: true
-          tags: 3252a8/remnawave-minishop-backend:qa-${{ github.sha }}
+          tags: ghcr.io/jzg-lab/waygrant-backend:qa-${{ github.sha }}
           cache-from: type=gha,scope=backend,timeout=2m
           provenance: false
 
@@ -69,7 +69,7 @@ jobs:
           file: deploy/docker/Dockerfile
           target: worker
           load: true
-          tags: 3252a8/remnawave-minishop-worker:qa-${{ github.sha }}
+          tags: ghcr.io/jzg-lab/waygrant-worker:qa-${{ github.sha }}
           cache-from: type=gha,scope=worker,timeout=2m
           provenance: false
 
@@ -80,7 +80,7 @@ jobs:
           file: deploy/docker/Dockerfile
           target: frontend
           load: true
-          tags: 3252a8/remnawave-minishop-frontend:qa-${{ github.sha }}
+          tags: ghcr.io/jzg-lab/waygrant-frontend:qa-${{ github.sha }}
           cache-from: type=gha,scope=frontend,timeout=2m
           provenance: false
 

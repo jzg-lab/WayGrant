@@ -221,7 +221,7 @@ class SettingsTests(unittest.TestCase):
         self.assertTrue(settings.WEBHOOK_SECRET_TOKEN)
         self.assertEqual(settings.WEBAPP_SESSION_TTL_SECONDS, 30 * 24 * 60 * 60)
 
-    def test_webapp_title_defaults_to_minishop(self):
+    def test_webapp_title_defaults_to_waygrant(self):
         settings = Settings(
             _env_file=None,
             BOT_TOKEN="token",
@@ -229,7 +229,7 @@ class SettingsTests(unittest.TestCase):
             POSTGRES_PASSWORD="app_password",
         )
 
-        self.assertEqual(settings.WEBAPP_TITLE, "/minishop")
+        self.assertEqual(settings.WEBAPP_TITLE, "WayGrant")
 
     def test_webapp_api_base_url_defaults_to_same_origin_api(self):
         settings = Settings(

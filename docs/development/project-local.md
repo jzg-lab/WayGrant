@@ -1,4 +1,4 @@
-# 我的 VPN：本地开发
+# WayGrant：本地开发
 
 本仓库基于 Minishop v3.8.2（`04b0ca5e210a33209bbf15485003865ee29304bc`），保留 MIT 许可和上游历史。当前项目必须从本仓库源码进入，不能用上游安装器、公开镜像或上游克隆代替。先读[接手说明](../handoff.md)、[需求基线](../requirements.md)、[统一管理台指南](../admin-console-guide.md)和[产品设计](../product-design.md)。
 
@@ -27,6 +27,12 @@ docker context inspect "${DOCKER_CONTEXT:?请先设置为已核对的本机开�
 ```
 
 确认端点后运行 `docker info` 检查引擎可用性，再执行下方首次初始化命令。`DOCKER_CONTEXT` 只影响当前终端，不切换其他项目的全局 Docker context；新终端须重新选择并核对。首次拉取与构建需要联网。端口冲突时在本地配置调整端口及对应 URL，不停止其他项目。
+
+### WayGrant 更名与数据兼容
+
+仓库为 [jzg-lab/WayGrant](https://github.com/jzg-lab/WayGrant)，项目名为 `waygrant`。现有 Colima 实例 `my-vps-obj`、SSH 别名和密钥路径继续使用。原有环境保留数据库名、角色、Redis 键前缀、服务身份和备份。新环境从示例创建，使用 `waygrant`、`waygrant-dev` 卷名前缀。
+
+旧环境第一次切换前核对 Docker 引擎和新旧 Compose 展开的卷名、挂载点，并备份。旧本机配置未设置 `WAYGRANT_DEV_VOLUME_PREFIX` 时继续指向 `my-vps-obj-dev` 卷；根 Compose 未设置 `WAYGRANT_VOLUME_PREFIX` 时保留 `remnawave-minishop` 卷名前缀。不同部署按实际卷名配置，切勿用示例覆盖已有环境。先停止同一引擎内的旧项目，再启动新项目，禁止新旧数据库实例共用运行中的数据卷。已有数据只更新必要服务，不重放首次初始化。旧面板身份按原描述核对，新建身份使用 `waygrant:service:`，不批量改写远端用户。
 
 ### 首次初始化
 
@@ -83,13 +89,13 @@ NO_PROXY=127.0.0.1,localhost,::1 QA_FULLSTACK=1 .venv/bin/python -m pytest -q te
 npm run project:down
 ```
 
-该命令限定 `my-vps-obj` 项目并保留数据卷。不要使用无范围的 `down -v` 或 `prune` 排障。仅在确认 VM 没有其他任务时，可用 `colima stop my-vps-obj` 释放该实例资源；恢复使用前重新核对环境，不将重新初始化当作启动前提。
+该命令限定 `waygrant` 项目并保留数据卷。不要使用无范围的 `down -v` 或 `prune` 排障。仅在确认 VM 没有其他任务时，可用 `colima stop my-vps-obj` 释放该实例资源；恢复使用前重新核对环境，不将重新初始化当作启动前提。
 
 首次运行浏览器测试需执行 `npm exec --prefix frontend -- playwright install chromium`。macOS 的 `/usr/bin/openssl` 可能是 LibreSSL；安装器证书测试需要 OpenSSL，可在测试命令的 `PATH` 前加入已有 Homebrew `openssl@3/bin`，不用替换系统程序。构建文档时也需将 `.venv/bin` 放入 `PATH`。
 
 ## 仓库与集成边界
 
-- `origin`：`https://github.com/jzg-lab/my_vpn_obj.git`。旧地址 `https://github.com/jzg-lab/my_vps_obj.git` 仍可重定向。
+- `origin`：`https://github.com/jzg-lab/my_vpn_obj.git`。旧地址 `https://github.com/jzg-lab/WayGrant.git` 仍可重定向。
 - `upstream`：`https://gitlab.com/3252a8/remnawave-minishop.git`；不自动合并更新。[上游兼容参考](../upstream/index.md)保留旧功能和协议资料，不是本项目部署入口。
 - `frontend/`、`backend/`、`tests/`、`deploy/` 复用上游目录和接口契约；数据库迁移只追加，不改旧迁移。
 - `package.json` 的 `project:*` 固定组合 `docker-compose-dev.yml`、`docker-compose.remnawave-dev.yml`、`docker-compose.project-dev.yml`，并指定项目名及配置文件。项目 overlay 隔离镜像、容器、网络和卷名。

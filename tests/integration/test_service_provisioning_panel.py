@@ -324,7 +324,7 @@ def test_real_panel_delivery_pause_and_revocation_remain_service_scoped() -> Non
                     for remote in users:
                         if (
                             remote.get("username") != name
-                            or remote.get("description") != f"my_vps_obj:service:{name[4:]}"
+                            or remote.get("description") != f"waygrant:service:{name[4:]}"
                         ):
                             pytest.fail("Cleanup identity ownership mismatch")
                         reference = str(remote["uuid"])
