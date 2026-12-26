@@ -4,7 +4,12 @@
   import Button from "$components/ui/button.svelte";
   import { ArrowRight, CalendarDays, CheckCircle2, Repeat2 } from "$components/ui/icons.js";
   import { serviceBytes } from "$lib/admin/servicePlans.js";
-  import { serviceDate, serviceUsage, type UserService } from "$lib/webapp/independentServices.js";
+  import {
+    serviceDate,
+    serviceUsage,
+    serviceLabel,
+    type UserService,
+  } from "$lib/webapp/independentServices.js";
   import type { Translate } from "$lib/webapp/types.js";
 
   let {
@@ -24,12 +29,6 @@
   } = $props();
 
   let picker = $state<HTMLElement>();
-  function label(service: UserService) {
-    const duplicate = services.some(
-      (other) => other.id !== service.id && other.name.trim() === service.name.trim()
-    );
-    return duplicate ? `${service.name} · #${service.id.slice(-8)}` : service.name;
-  }
 
   async function choose(id: string) {
     const previous = selected?.id;
@@ -50,7 +49,7 @@
   {#if selected}
     <div class="selected-plan" tabindex="-1">
       <CheckCircle2 size={20} />
-      <strong>{label(selected)}</strong>
+      <strong>{serviceLabel(selected, services, total)}</strong>
       {#if total > 1}
         <Button disabled={loading} variant="ghost" size="sm" onclick={() => choose("")}>
           <Repeat2 size={16} />{t("wa_services_switch_plan")}
@@ -73,7 +72,7 @@
           onclick={() => choose(service.id)}
         >
           <span class="choice-head">
-            <strong>{label(service)}</strong>
+            <strong>{serviceLabel(service, services, total)}</strong>
             <span class="kind">{t(`wa_services_rule_${service.traffic_rule}`)}</span>
           </span>
           <span class="choice-usage">

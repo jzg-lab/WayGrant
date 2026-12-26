@@ -439,6 +439,48 @@ class AdminConsoleNodesTests(ServiceDatabaseTestCase):
             assert contract.security == ADMIN_SECURITY
             assert (contract.request_model is not None) is has_body
 
+    async def test_node_activity_is_positive_evidence_only_across_pages(self) -> None:
+        for identity in (7, 8, 9):
+            service, _, _ = await self.activate(str(identity), user_id=2 if identity == 9 else 1)
+            async with self.sessions.begin() as session:
+                binding = await session.get(ServiceConnection, service.id)
+                assert binding
+                binding.panel_user_uuid = str(identity)
+                binding.state = "ready"
+
+        async def snapshot(page: int = 0) -> dict[str, object]:
+            response = await self.client.get(
+                f"/api/admin/console/nodes/{NODE}?page_size=1&page={page}&traffic_window=7d",
+                headers=self.admin,
+            )
+            assert response.status == 200
+            assert "NEVER_EXPOSE" not in await response.text()
+            return cast(dict[str, object], await response.json())
+
+        with patch.object(self.panel, "get_multi_node_user_usage", new_callable=AsyncMock) as read:
+            users = [{"id": i, "totalBytes": 0 if i == 9 else 15} for i in (7, 8, 9, 100)]
+            read.return_value = {"nodes": [{"uuid": NODE, "users": users, "label": "NEVER_EXPOSE"}]}
+            observed = 0
+            for page in range(3):
+                body = await snapshot(page)
+                assert body["service_total"] == 3 and body["customer_total"] == 2
+                assert body["traffic_services"] == 2 and body["traffic_customers"] == 1
+                assert body["current_connections"] is None and body["traffic_observed_at"]
+                rows = cast(list[dict[str, object]], body["services"])
+                observed += int(rows[0]["traffic_observed"] is True)
+            assert observed == 2 and read.await_args and read.await_args.args[0] == [NODE]
+            for invalid in (
+                {"uuid": OTHER_NODE, "users": users},
+                {"uuid": NODE, "users": users + users},
+                {"uuid": NODE, "users": [{"id": 7, "totalBytes": True}]},
+            ):
+                read.return_value = {"nodes": [invalid]}
+                assert (await snapshot())["traffic_observed_at"] is None
+            read.side_effect = TimeoutError
+            value = await snapshot()
+            assert value["traffic_services"] is value["traffic_observed_at"] is None
+            assert value["customer_total"] == 2
+
     async def test_bidirectional_scope_uses_uuids_and_deduplicates_customers_across_pages(
         self,
     ) -> None:

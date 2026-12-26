@@ -118,6 +118,7 @@ def prepared(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[FakeNode,
     local_manifest = tmp_path / "reviewed-manifest.json"
     local_manifest.write_text(json.dumps(manifest))
     monkeypatch.setattr(adapter, "MANIFEST", local_manifest)
+    monkeypatch.delenv("QA_SERVICE_OPERATIONS_ADAPTER_REVISION", raising=False)
     monkeypatch.setenv("QA_SERVICE_OPERATIONS_LIVE_NODE", "1")
     monkeypatch.setenv(adapter.ADAPTER_ENV, str(directory))
     return FakeNode(tmp_path, str(manifest["base_image"])), directory
@@ -154,6 +155,28 @@ def test_adapter_is_inert_without_both_explicit_opt_ins(
     monkeypatch.setattr(Path, "read_text", forbidden)
     monkeypatch.setattr(Path, "read_bytes", forbidden)
     asyncio.run(adapter.install_adapter(cast("LiveNode", object()), "unused", "unused"))
+
+
+@pytest.mark.parametrize("selected", ["r4", "r5"])
+def test_requires_matching_manifest_and_explicit_revision(
+    selected: str, prepared: tuple[FakeNode, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    node, _ = prepared
+    manifest = adapter.object_dict(json.loads(adapter.MANIFEST.read_text()))
+    path = adapter.MANIFEST.with_name(f"manifest-{selected}.json")
+    path.write_text(json.dumps(manifest))
+    for revision in ("unknown", selected):
+        monkeypatch.setenv("QA_SERVICE_OPERATIONS_ADAPTER_REVISION", revision)
+        with pytest.raises(ValueError, match="revision"):
+            install(node)
+        assert not node.files
+    manifest["revision"] = f"isolated-poc-{selected}"
+    path.write_text(json.dumps(manifest))
+    install(node)
+    assert (
+        adapter.object_dict(node.evidence["execution_adapter"])["revision"]
+        == f"isolated-poc-{selected}"
+    )
 
 
 def test_installs_both_artifacts_only_after_validation_and_records_actual_container_hashes(
@@ -425,6 +448,30 @@ def test_r3_repository_manifest_preserves_frozen_artifact_patch_and_license_hash
                 == (source[field + "_sha256"])
             )
     assert not list(root.rglob("*.tar.gz")) and not list(root.rglob("node_modules"))
+
+
+@pytest.mark.parametrize("revision", ["r4", "r5"])
+def test_additive_patches_preserve_upstream_inputs_and_match_manifest(revision: str) -> None:
+    root = adapter.MANIFEST.parent
+    base = json.loads(adapter.MANIFEST.read_text())
+    current = json.loads((root / f"manifest-{revision}.json").read_text())
+    assert current["revision"] == f"isolated-poc-{revision}"
+    for key in ("toolchain", "generated", "base_image", "target"):
+        assert current[key] == base[key]
+    for name, initial in base["sources"].items():
+        source = current["sources"][name]
+        for key, value in initial.items():
+            assert source[key] == value
+        for field in ("extra_patch", "mixed_patch"):
+            required = name == "node" if field == "extra_patch" else revision == "r5"
+            assert (field in source) == required
+            if required:
+                assert (
+                    hashlib.sha256((root / source[field]).read_bytes()).hexdigest()
+                    == source[field + "_sha256"]
+                )
+    unchanged = current["artifacts"]["xray-linux-arm64"] == base["artifacts"]["xray-linux-arm64"]
+    assert unchanged == (revision == "r4")
 
 
 @pytest.mark.parametrize("corrupt", [None, "main.js", "xray-linux-arm64"])

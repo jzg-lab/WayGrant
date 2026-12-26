@@ -26,7 +26,7 @@
 
 ## 2. 日常使用
 
-- **管理员**：[操作手册](user-guide/admin-workflows.md)、[管理台页面与权限](features/admin-panel.md)、[服务器状态入口](features/server-status.md)。
+- **管理员**：[操作手册](user-guide/admin-workflows.md)、[值班与恢复](user-guide/on-call-recovery.md)、[管理台页面与权限](features/admin-panel.md)、[服务器状态入口](features/server-status.md)。
 - **客户**：[我的套餐与网页应用](features/web-app.md)、[选择客户端与导入服务](user-guide/clients-zh.md)。
 - **账号与沟通**：[登录方式](features/login-methods.md)、[不使用 Telegram](features/telegram-optional.md)、[客服与工单](features/support.md)、[通知](features/notifications.md)。
 

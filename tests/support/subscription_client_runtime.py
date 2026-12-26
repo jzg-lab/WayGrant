@@ -584,8 +584,12 @@ def exchange(index: int, token: str, op: str, size: int, *, denied: bool) -> dic
             if op == "U":
                 sock.sendall(b"u" * size)
             if denied:
+                # Placeholder dials may outlive a healthy local handshake. A timeout proves nothing.
+                sock.settimeout(12)
                 try:
                     received = reader.read(1)
+                except TimeoutError:
+                    raise NativeEvidenceError("native_rejection_timeout") from None
                 except ConnectionResetError:
                     received = b""
                 check(received == b"", "native_unauthorized_payload_received")

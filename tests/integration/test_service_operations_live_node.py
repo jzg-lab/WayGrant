@@ -48,7 +48,6 @@ from config.service_periods import as_utc
 from config.settings import Settings
 from db.auth_models import AccountRole
 from db.dal.service_changes_dal import change_service
-from db.dal.service_delivery_dal import request_service_delivery
 from db.dal.service_operations_dal import retry_execution
 from db.dal.user_services_dal import activate_service, save_plan
 from db.models import User
@@ -504,16 +503,22 @@ class LiveScenario:
             "completed_at": operation.completed_at.isoformat(),
         }
 
-    async def prepare(self, squad: str) -> None:
+    async def prepare(self, squad: str, *, first_quota: int = 64 * 1024 * 1024) -> None:
         async with self.factory.begin() as session:
             session.add(AccountRole(user_id=2, role="admin"))
-            plan = await save_plan(
-                session,
-                terms=sample_terms(quota_bytes=64 * 1024 * 1024, squad_uuids=[squad]),
-                enabled=True,
-                actor_id=2,
-            )
-            for key in ("first", "second"):
+            # A second activation of the same template renews A. B needs its own template.
+            for key, rule in (("first", "monthly"), ("second", "total")):
+                plan = await save_plan(
+                    session,
+                    terms=sample_terms(
+                        name=key,
+                        traffic_rule=rule,
+                        quota_bytes=first_quota if rule == "monthly" else 64 * 1024 * 1024,
+                        squad_uuids=[squad],
+                    ),
+                    enabled=True,
+                    actor_id=2,
+                )
                 service, _, _ = await activate_service(
                     session,
                     user_id=1,
@@ -524,18 +529,12 @@ class LiveScenario:
                 )
                 self.services.append(service.id)
                 self.fixture.remember_service(service.id)
+        assert len(set(self.services)) == 2
         for index, service_id in enumerate(self.services):
             await provision_service_identity(self.sessions, service_id, self.panel)
             await synchronize_service_usage(self.sessions, service_id, self.panel)
-            async with self.factory.begin() as session:
-                await request_service_delivery(
-                    session,
-                    service_id=service_id,
-                    user_id=1,
-                    actor_id=2,
-                    expected_revision=1,
-                    idempotency_key="deliver:" + service_id,
-                )
+            _, prepared = await self.saved(index)
+            assert prepared.automatic_delivery
             await deliver_service_identity(self.sessions, service_id, self.panel)
             _, connection = await self.saved(index)
             assert connection.state == "ready" and not connection.sync_pending
@@ -629,6 +628,7 @@ class LiveScenario:
                 operation_id = await self.change(0, "pause", "pause")
                 await self.synchronize(0, operation_id)
             confirmed_at = time.monotonic()
+            self.fixture.evidence["restriction_confirmed_monotonic"] = confirmed_at
             results = await asyncio.wait_for(asyncio.gather(*tasks), 20)
             assert all(
                 result.received > 0 and result.reason != "timeout" and result.ended >= started_at

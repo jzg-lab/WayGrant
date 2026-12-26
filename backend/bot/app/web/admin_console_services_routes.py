@@ -1,5 +1,6 @@
 """Read-only cross-customer services and local business metrics."""
 
+import asyncio
 import re
 from datetime import UTC, datetime
 
@@ -16,13 +17,14 @@ from bot.app.web.admin_console_services_schemas import (
     ConsoleServiceOut,
     ConsoleSummaryOut,
 )
-from bot.app.web.context import get_panel_service, get_session_factory
+from bot.app.web.context import get_panel_service, get_session_factory, get_settings
 from bot.app.web.route_contracts import (
     ADMIN_SECURITY,
     RouteContract,
     ok_envelope_for,
     register_contract,
 )
+from bot.services.backup_status import read_backup_status
 from config.service_plans import ServicePlanTerms
 from db.dal import admin_console_services_dal
 from db.dal.admin_console_services_dal import ConsoleSort, ConsoleStatus
@@ -114,6 +116,7 @@ async def admin_console_summary_route(request: web.Request) -> web.Response:
         result = ConsoleSummaryOut.model_validate(
             await read_console_summary(session, now=datetime.now(UTC))
         )
+    result.backup = await asyncio.to_thread(read_backup_status, get_settings(request).BACKUP_DIR)
     response = _ok(result.model_dump(mode="json"))
     response.headers["Cache-Control"] = "private, no-store"
     return response

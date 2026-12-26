@@ -125,6 +125,47 @@ class ConsoleServicesTests(ServiceDatabaseTestCase):
             assert rows[0][0].id in {first.id, second.id}
             assert rows[0][3].user_id == 2
 
+    async def test_delayed_filter_matches_summary_and_excludes_expired_or_revoked(self) -> None:
+        first, _, _ = await self.activate("first")
+        second, _, _ = await self.activate("second")
+        now = datetime.now(UTC)
+        cutoff = now - timedelta(minutes=5)
+        async with self.sessions.begin() as session:
+            one = await session.get(UserService, first.id)
+            two = await session.get(UserService, second.id)
+            assert one and two
+            for service in (one, two):
+                connection = await session.get(ServiceConnection, service.id)
+                assert connection
+                connection.state = "ready"
+                connection.panel_user_uuid = service.id
+                service.created_at = cutoff - timedelta(minutes=1)
+            one.last_usage_sync_at = cutoff
+            await session.flush()
+            rows, total = await list_services(session, now=now, status="usage_delayed")
+            assert total == 1 and rows[0][0].id == second.id
+            later = now + timedelta(seconds=1)
+            usage = ConsoleSummaryOut.model_validate(
+                await read_console_summary(session, now=later)
+            ).usage
+            assert usage.delayed_services == 2 and usage.delayed_customers == 1
+            assert usage.delayed_latest_sample_at == cutoff
+            one.last_usage_sync_at = now
+            two.expires_at = now
+            await session.flush()
+            _, total = await list_services(session, now=later, status="usage_delayed")
+            assert total == 0
+            two.expires_at = now + timedelta(days=1)
+            assert connection
+            connection.state = "revoked"
+            await session.flush()
+            assert (
+                ConsoleSummaryOut.model_validate(
+                    await read_console_summary(session, now=later)
+                ).usage.delayed_services
+                == 0
+            )
+
     async def test_known_zero_unknown_and_partial_usage(self) -> None:
         empty = await self.summary()
         assert empty.usage.confirmed_used_bytes == 0

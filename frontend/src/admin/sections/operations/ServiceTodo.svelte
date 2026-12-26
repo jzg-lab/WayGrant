@@ -47,7 +47,11 @@
       >{at("console_ops_attempt_count")} · {operation.attempt_count ?? at("console_unknown")} · {at(
         operation.attempted_at ? "console_ops_attempted_at" : "services_recorded_at"
       )}
-      {serviceDate(observed)}</small
+      {serviceDate(observed)}
+      · {at("console_latest_success")}
+      {operation.last_success_at
+        ? serviceDate(operation.last_success_at)
+        : at("console_unknown")}</small
     >
   </div>
   <AdminButton size="sm" onclick={onopen}>{at("console_global_open_service")}</AdminButton>

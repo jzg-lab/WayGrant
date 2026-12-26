@@ -119,6 +119,21 @@
         "console_nodes_customer_total"
       )}: {detail.customer_total ?? at("console_unknown")}
     </p>
+    <p data-activity-summary>
+      {#if detail.traffic_observed_at && detail.traffic}
+        {at("console_nodes_activity", {
+          start: detail.traffic.start_date,
+          end: detail.traffic.end_date,
+          services: detail.traffic_services ?? at("console_unknown"),
+          customers: detail.traffic_customers ?? at("console_unknown"),
+        })}
+        · {at("pub_timezone")}
+        {serviceDate(detail.traffic_observed_at)}
+      {:else}
+        {at("console_nodes_unknown_activity")}
+      {/if}
+      · {at("console_nodes_connections_unknown")}
+    </p>
     {#if !detail.associations_complete}<p role="status">
         {at("console_nodes_incomplete_relations")}
       </p>{/if}
@@ -154,6 +169,13 @@
                     service.currently_eligible
                       ? "console_nodes_eligible"
                       : "console_nodes_ineligible"
+                  )}</small
+                >
+                <small
+                  >{at(
+                    service.traffic_observed
+                      ? "console_nodes_has_activity"
+                      : "console_nodes_unknown_activity"
                   )}</small
                 >
               </div>

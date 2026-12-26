@@ -1,9 +1,32 @@
-# 身份级断连：r3 隔离验证材料
+# 身份级断连与重载计量（r3 / r4 / r5 隔离验证）
 
 对应 UC2-R3-PACKAGE、F04、UC-04/05、UA-10/12。本目录保存固定上游的最小
-forward VLESS 实验补丁及复现入口，**不替换默认镜像，不构成生产接入或完整协议验收**。
+forward VLESS 与 HY2 实验补丁及复现入口，**不替换默认镜像，不构成生产接入或完整协议验收**。
 
-## 冻结来源
+## 版本选择
+
+默认保留下面的 r3 复现路径。r4 使用 [manifest-r4.json](manifest-r4.json)，按顺序应用冻结的 r3 补丁和 [Node 计量补丁](patches/node-usage-checkpoint.patch)，不改变 Xray。复现脚本的 `check`、`build` 子命令加 `--revision r4`，产物写入另一个新目录。r4 另跑 `test/usage-checkpoint.test.cjs`，检查多次重载、读取失败、只读和并发清零。只有隔离测试设置以下两个变量才会选它。
+
+```sh
+export QA_SERVICE_OPERATIONS_ADAPTER_REVISION=r4
+export QA_SERVICE_OPERATIONS_ADAPTER_DIR=/absolute/local/r4-build/artifacts
+```
+
+r4 在同一 Node 进程重载核心之前，持有与面板统计读取相同的锁，取出各身份尚未上报的增量。只读请求合并显示，下次成功的清零读取取走一次。读取故障会告警，不阻止停用。进程内暂存无法覆盖突然退出、取样到停止之间的在途字节、面板收包前断链，无法恢复过去丢失的用量。共享配置重载仍可能打断原 TCP 连接。不能把这个结果外推到混合协议或线上节点。
+
+复验包括下文两条用例和 `tests/integration/test_service_limits_live_node.py`、`tests/integration/test_shared_lines_live_node.py`。前者覆盖同源到期、额度、删除、重置与月末重试，后者在业务载荷之后立即撤回另一组的线路并核对重载前后总量。均需同一份显式 live 授权和本地隔离环境，按顺序执行。
+
+### r5 混合入站的隔离测试
+
+[manifest-r5.json](manifest-r5.json) 在 r4 上依次增加 [Node 入站校验](patches/node-hy2-identity.patch)和 [Xray HY2 身份断连](patches/xray-hy2-identity.patch)。构建与核验均选择 `--revision r5`，使用独立的新目录。两份产物都已变化，不能跨清单混装。
+
+- 配置与实际 handler 都要核对协议。仅允许已登记的 TLS HY2（协议与传输均为 hysteria，版本 2）和原受限 VLESS。缺失、同标签协议不符、未知入站、共享认证参数或写入类型不符时停止。管理入口的检查保持不变。
+- HY2 在身份验证和注销共用的锁内登记 QUIC 连接。普通列表同步不主动断开旧连接。明确撤销或轮换时按同一身份关闭历次仍存活的连接，关闭失败返回错误并保留重试能力。客户端自然退出时释放索引。新增的 Go 竞态测试覆盖并发准入、更新、重复撤销、失败重试与清理。
+- 仅在已核对的一次性本机环境中，设置 `QA_SERVICE_OPERATIONS_LIVE_NODE=1`、`QA_SERVICE_OPERATIONS_MIXED=1`、`QA_SERVICE_OPERATIONS_ADAPTER_REVISION=r5` 和对应的 `QA_SERVICE_OPERATIONS_ADAPTER_DIR`。独占运行 `python -m pytest -qs tests/integration/test_mixed_service_isolation.py`。去掉适配器目录可单独跑原版对照。不要和其他 Node 用例并行。报告与恢复仍按下文流程处理。
+- 每次在同一个混合节点上放两份服务，两个独立进程共享来源。矩阵按两份服务各自选用的协议组合，分别检查暂停、到期、删除和耗尽。临时证书仅供隔离客户端信任，目标限受控 TCP 端点。直连测试使用面板回读的测试身份，原订阅与 GUI 另验。
+- 该范围没有远端版本屏障，跨入站变更可能部分完成。连接关闭不代表在途字节已经结算。没有验证任意 UDP 业务、所有 TLS／REALITY 模式、外部重配置或整机重启。保留默认镜像和 r3／r4 复现路径，任何生产接入都要另行评审。
+
+## r3 冻结来源
 
 本目录的 `manifest.json` 汇总源归档、补丁、许可、依赖锁、工具版本、生成文件与产物
 摘要。它是仓库整理后的清单，不冒充原始交接清单。原始 r3 交接为
@@ -102,7 +125,7 @@ SHA-256，才写 `artifacts/verified-build.json`。失败目录和日志保留�
 原夹具的 `IMAGE` 固定摘要保持不变：
 `remnawave/node:3.4.2@sha256:1f97485b4bc7e4944f1ae95cc57d176376813b0022e9567b705f384f1a2e909d`。
 
-主窗口使用既有隔离环境与独占 live 时段，额外设置唯一可选变量：
+主窗口使用既有隔离环境与独占 live 时段。复现 r3 时不指定版本，配置产物目录：
 
 ```sh
 QA_SERVICE_OPERATIONS_ADAPTER_DIR=/absolute/local/r3-artifacts
@@ -113,7 +136,7 @@ env。没有 live opt-in 时不读取该可选变量；未指定适配器时不�
 这里的无 I/O 保证指适配器入口，普通 opt-in live 场景仍按原夹具执行。
 
 唯一 hook 位于原 `LiveNode.container` 完成创建之后、返回供调用者启动之前，只处理
-`node`。它严格要求仓库 `isolated-poc-r3` 清单及上述产物配对；r2 清单、r2 Node 或任一
+`node`。默认严格要求仓库 `isolated-poc-r3` 清单及上述产物配对，显式选择 r4／r5 时分别核对相应清单；r2 清单、r2 Node 或任一
 不匹配产物在 Docker 操作前即拒绝。它先校验并暂存两份产物，再检查本机 Docker、固定 ARM64 base image、新建未启动
 状态、精确 run 标签和恢复清单。任何覆盖 `/opt/app/dist/main.js`、`/usr/local/bin/xray`
 或其执行别名 `/usr/local/bin/rw-core` 的 mount 均拒绝。
@@ -159,7 +182,7 @@ tests/integration/test_service_operations_live_node.py::test_real_node_service_o
   该锁串行化。启动/重新确认失败也不证明旧或新数据面已停止，只代表范围不可信，
   受控身份写入失败关闭。
 
-## 验证范围与限制
+## r3 验证范围与限制
 
 - 原交接提供 42 项 Node 离线测试及类型/格式/lint 证据；后续仓库脚本重建及 r3 同源隔离、
   生命周期实测的结果以[实施计划第 14 节](../../docs/implementation-plan.md#本轮本地最终验收)

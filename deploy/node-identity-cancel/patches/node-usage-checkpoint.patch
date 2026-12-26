@@ -1,0 +1,200 @@
+diff --git a/src/modules/internal/internal.service.ts b/src/modules/internal/internal.service.ts
+index 3de94ac..58b1682 100644
+--- a/src/modules/internal/internal.service.ts
++++ b/src/modules/internal/internal.service.ts
+@@ -1,3 +1,5 @@
++import type { IUserStat } from '../stats/models/interfaces';
++
+ import { getSemaphore } from '@henrygd/semaphore';
+ import ems from 'enhanced-ms';
+ import pMap from 'p-map';
+@@ -32,6 +34,43 @@ export class InternalService {
+         }
+     }
+ 
++    // Same Node process, different Xray process. Keep only the unreported deltas.
++    private pending = new Map<string, IUserStat>();
++
++    private combine(rows: IUserStat[]): Map<string, IUserStat> {
++        const totals = new Map(this.pending);
++        for (const { username, uplink, downlink } of rows) {
++            if (uplink === 0 && downlink === 0) continue;
++            const old = totals.get(username);
++            totals.set(username, {
++                username,
++                uplink: (old?.uplink ?? 0) + uplink,
++                downlink: (old?.downlink ?? 0) + downlink,
++            });
++        }
++        return totals;
++    }
++
++    // The caller holds the same lock as panel reads. Meter failures cannot prevent a stop.
++    public async preserveUsage(api: Pick<XtlsApi, 'stats'>): Promise<void> {
++        try {
++            const result = await api.stats.getAllUsersStats(true);
++            if (result.isOk && result.data) {
++                this.pending = this.combine(result.data.users);
++                return;
++            }
++        } catch {
++            // Do not log the upstream payload or client identifiers.
++        }
++        this.logger.warn('Usage checkpoint unavailable at core reload');
++    }
++
++    public collectUsage(rows: IUserStat[], reset: boolean): IUserStat[] {
++        const result = Array.from(this.combine(rows).values());
++        if (reset) this.pending.clear();
++        return result;
++    }
++
+     public invalidateIdentityScope(): void {
+         this.identityScope = null;
+     }
+diff --git a/src/modules/stats/stats.module.ts b/src/modules/stats/stats.module.ts
+index f2d036e..4edae60 100644
+--- a/src/modules/stats/stats.module.ts
++++ b/src/modules/stats/stats.module.ts
+@@ -1,11 +1,12 @@
+ import { Module } from '@nestjs/common';
+ import { CqrsModule } from '@nestjs/cqrs';
+ 
++import { InternalModule } from '../internal/internal.module';
+ import { GeocheckService } from './geocheck.service';
+ import { StatsController } from './stats.controller';
+ import { StatsService } from './stats.service';
+ @Module({
+-    imports: [CqrsModule],
++    imports: [CqrsModule, InternalModule],
+     providers: [StatsService, GeocheckService],
+     controllers: [StatsController],
+ })
+diff --git a/src/modules/stats/stats.service.ts b/src/modules/stats/stats.service.ts
+index 6a2deea..b000bf7 100644
+--- a/src/modules/stats/stats.service.ts
++++ b/src/modules/stats/stats.service.ts
+@@ -9,6 +9,7 @@ import { getSystemStats } from '@common/utils/get-system-stats';
+ import { ERRORS } from '@libs/contracts/constants';
+ 
+ import { GetTorrentBlockerReportsCountQuery } from '../_plugin/queries/get-torrent-blocker-reports-count';
++import { InternalService } from '../internal/internal.service';
+ import { GetInterfaceStatsQuery } from '../network-stats/queries/get-interface-stats/get-interface-stats.query';
+ import { IGetUserOnlineStatusRequest } from './interfaces';
+ import {
+@@ -29,6 +30,7 @@ export class StatsService {
+     constructor(
+         @InjectXtls() private readonly xtlsSdk: XtlsApi,
+         private readonly queryBus: QueryBus,
++        private readonly internalService: InternalService,
+     ) {}
+     private readonly logger = new Logger(StatsService.name);
+ 
+@@ -92,35 +94,18 @@ export class StatsService {
+     }
+ 
+     public async getUsersStats(reset: boolean): Promise<TResult<GetUsersStatsResponseModel>> {
+-        try {
+-            const response = await this.xtlsSdk.stats.getAllUsersStats(reset);
+-
+-            if (!response.isOk || !response.data) {
+-                this.logger.warn(response);
+-
+-                return fail(ERRORS.FAILED_TO_GET_USERS_STATS);
++        return this.internalService.withOperation(async () => {
++            try {
++                const response = await this.xtlsSdk.stats.getAllUsersStats(reset);
++                if (response.isOk && response.data) {
++                    const users = this.internalService.collectUsage(response.data.users, reset);
++                    return ok(new GetUsersStatsResponseModel(users));
++                }
++            } catch {
++                // A failed read must leave the previous generation pending.
+             }
+-
+-            return ok(
+-                new GetUsersStatsResponseModel(
+-                    response.data.users.filter((user) => user.uplink !== 0 || user.downlink !== 0),
+-                ),
+-            );
+-
+-            // const demoRes = Array.from({ length: 160_000 }, (_, i) => ({
+-            //     username: String(i + 1),
+-            //     uplink: Math.floor(Math.random() * (107374182400 - 10485760) + 10485760), // Random between 10MB and 100GB
+-            //     downlink: Math.floor(Math.random() * (107374182400 - 10485760) + 10485760), // Random between 10MB and 100GB
+-            // }));
+-
+-            // return {
+-            //     isOk: true,
+-            //     response: new GetUsersStatsResponseModel(demoRes),
+-            // };
+-        } catch (error) {
+-            this.logger.error(error);
+             return fail(ERRORS.FAILED_TO_GET_USERS_STATS);
+-        }
++        });
+     }
+ 
+     public async getInboundStats(
+diff --git a/src/modules/xray-core/xray.service.ts b/src/modules/xray-core/xray.service.ts
+index eb8ff71..f83226e 100644
+--- a/src/modules/xray-core/xray.service.ts
++++ b/src/modules/xray-core/xray.service.ts
+@@ -363,6 +363,7 @@ export class XrayService implements OnApplicationBootstrap {
+     private async killAllXrayProcessesLocked(): Promise<void> {
+         this.internalService.invalidateIdentityScope();
+         try {
++            if (this.isXrayOnline) await this.internalService.preserveUsage(this.xtlsSdk);
+             await this.xrayProcess.stop();
+ 
+             this.logger.log('s6: Xray process stopped.');
+@@ -455,6 +456,7 @@ export class XrayService implements OnApplicationBootstrap {
+         error: string | null;
+     }> {
+         try {
++            if (this.isXrayOnline) await this.internalService.preserveUsage(this.xtlsSdk);
+             await this.xrayProcess.stop();
+ 
+             await this.commandBus.execute(new RunPreStartCommand());
+diff --git a/test/usage-checkpoint.test.cjs b/test/usage-checkpoint.test.cjs
+new file mode 100644
+index 0000000..958bd3e
+--- /dev/null
++++ b/test/usage-checkpoint.test.cjs
+@@ -0,0 +1,36 @@
++const assert = require('node:assert/strict');
++const test = require('node:test');
++const { fixture } = require('./identity-fixture.cjs');
++const { StatsService } = require('../src/modules/stats/stats.service.ts');
++
++function sample(username, uplink, downlink) {
++    return { username, uplink, downlink };
++}
++
++test('two reloads, failed reads, non-resetting reads and concurrent resets conserve user totals', async () => {
++    const { internal, api } = await fixture();
++    const stats = new StatsService(api, null, internal);
++    let rows = [sample('A', 3, 5), sample('B', 11, 13)];
++    api.stats.getAllUsersStats = async (reset) => {
++        if (!rows) throw new Error('offline');
++        const data = { users: rows };
++        if (reset) rows = [];
++        return { isOk: true, data };
++    };
++    await internal.withOperation(() => internal.preserveUsage(api));
++    internal.cleanup();
++    rows = [sample('A', 1, 2)];
++    await internal.withOperation(() => internal.preserveUsage(api));
++    rows = null;
++    assert.equal((await stats.getUsersStats(true)).isOk, false);
++    await internal.withOperation(() => internal.preserveUsage(api));
++    rows = [sample('A', 7, 9), sample('C', 0, 17), sample('D', 0, 0)];
++    const expected = [sample('A', 11, 16), sample('B', 11, 13), sample('C', 0, 17)];
++    for (let i = 0; i < 2; i++)
++        assert.deepEqual((await stats.getUsersStats(false)).response.users, expected);
++    const results = await Promise.all([stats.getUsersStats(true), stats.getUsersStats(true)]);
++    assert.deepEqual(
++        results.flatMap((r) => r.response.users),
++        expected,
++    );
++});

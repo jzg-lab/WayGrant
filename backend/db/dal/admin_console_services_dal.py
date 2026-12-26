@@ -23,6 +23,7 @@ ConsoleStatus = Literal[
     "sync_error",
     "sync_pending",
     "usage_unconfirmed",
+    "usage_delayed",
     "expiring",
 ]
 ConsoleSort = Literal["created_desc", "created_asc", "expires_asc", "expires_desc", "usage_desc"]
@@ -80,6 +81,18 @@ def cycle_pending(now: datetime) -> ColumnElement[bool]:
     )
 
 
+def usage_delayed(now: datetime) -> ColumnElement[bool]:
+    """Read-only five-minute view for provisioned identities. Never changes rights."""
+    cutoff = now - timedelta(minutes=5)
+    return and_(
+        ServiceConnection.state == "ready",
+        ServiceConnection.panel_user_uuid.is_not(None),
+        UserService.desired_status != "cancelled",
+        UserService.expires_at > now,
+        func.coalesce(UserService.last_usage_sync_at, UserService.created_at) < cutoff,
+    )
+
+
 def sync_error() -> ColumnElement[bool]:
     return or_(
         ServiceConnection.last_error.is_not(None),
@@ -122,6 +135,8 @@ async def list_services(
         statement = statement.where(sync_error())
     elif status == "sync_pending":
         statement = statement.where(ServiceConnection.sync_pending.is_(True))
+    elif status == "usage_delayed":
+        statement = statement.where(usage_delayed(now))
     elif status == "usage_unconfirmed":
         statement = statement.where(
             or_(

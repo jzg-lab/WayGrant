@@ -9713,6 +9713,21 @@ export interface components {
       /** Name */
       name: string;
     };
+    /** BackupStatus */
+    BackupStatus: {
+      /**
+       * Attempted At
+       * Format: date-time
+       */
+      attempted_at: string;
+      /** Last Dump At */
+      last_dump_at: string | null;
+      /**
+       * State
+       * @enum {string}
+       */
+      state: "started" | "failed" | "created" | "delivery_failed" | "archive_only";
+    };
     /** ButtonAppearance */
     ButtonAppearance: {
       /**
@@ -9882,6 +9897,27 @@ export interface components {
       page_size: number;
       /** Total */
       total: number;
+    };
+    /** ConsoleCertificateCheck */
+    ConsoleCertificateCheck: {
+      /**
+       * Confirmed At
+       * Format: date-time
+       */
+      confirmed_at: string;
+      /** Customers */
+      customers: number | null;
+      /**
+       * Expires At
+       * Format: date-time
+       */
+      expires_at: string;
+      /** Host Id */
+      host_id: string;
+      /** Node Id */
+      node_id: string;
+      /** Services */
+      services: number | null;
     };
     /** ConsoleConnectionOut */
     ConsoleConnectionOut: {
@@ -10716,6 +10752,21 @@ export interface components {
       sources: components["schemas"]["ConsoleNodeSourceOut"][];
       /** @default null */
       traffic: components["schemas"]["ConsoleNodeTrafficWindowOut"] | null;
+      /**
+       * Traffic Customers
+       * @default null
+       */
+      traffic_customers: number | null;
+      /**
+       * Traffic Observed At
+       * @default null
+       */
+      traffic_observed_at: string | null;
+      /**
+       * Traffic Services
+       * @default null
+       */
+      traffic_services: number | null;
     };
     /** ConsoleNodeIdentityOut */
     ConsoleNodeIdentityOut: {
@@ -10991,6 +11042,12 @@ export interface components {
       name: string;
       /** Status */
       status: string;
+      /**
+       * Traffic Observed
+       * @description 所选 UTC 窗口中该节点确认有此身份的流量，缺项保留未知。
+       * @default null
+       */
+      traffic_observed: true | null;
       /** User Id */
       user_id: number;
     };
@@ -11726,6 +11783,12 @@ export interface components {
        * @enum {string}
        */
       identity: "confirmed" | "conflict" | "missing" | "unavailable" | "not_prepared" | "revoked";
+      /**
+       * Last Request At
+       * @description 面板对该身份记录的最近订阅请求，不能证明来源或成功导入。
+       * @default null
+       */
+      last_request_at: string | null;
       /** Last Usage Sync At */
       last_usage_sync_at: string | null;
       /**
@@ -11738,6 +11801,8 @@ export interface components {
        * @default null
        */
       observed_group_ids: string[] | null;
+      /** @default null */
+      operation: components["schemas"]["PublicationOperationOut"] | null;
       /** Plan Group Ids */
       plan_group_ids: string[] | null;
       /** Plan Id */
@@ -11756,6 +11821,12 @@ export interface components {
        */
       remote_status: ("ACTIVE" | "DISABLED" | "EXPIRED" | "LIMITED") | null;
       /**
+       * Request History
+       * @default unknown
+       * @enum {string}
+       */
+      request_history: "observed" | "denied" | "unknown";
+      /**
        * Resource Type
        * @enum {string}
        */
@@ -11767,6 +11838,11 @@ export interface components {
       /** Status */
       status: string;
       subscription: components["schemas"]["SubscriptionLinesOut"];
+      /**
+       * Subscription Generated
+       * @default null
+       */
+      subscription_generated: boolean | null;
       /** Sync Confirmed At */
       sync_confirmed_at: string | null;
       /** Sync Error */
@@ -12002,6 +12078,13 @@ export interface components {
     };
     /** ConsoleSummaryOut */
     ConsoleSummaryOut: {
+      /** @default null */
+      backup: components["schemas"]["BackupStatus"] | null;
+      /**
+       * Certificate Checks
+       * @description 最近一次成功发布时记录的期限已到或不足两日，影响范围为当次预览。未采样当前证书。
+       */
+      certificate_checks: components["schemas"]["ConsoleCertificateCheck"][];
       customers: components["schemas"]["ConsoleCustomersMetric"];
       exits: components["schemas"]["ConsoleExitsMetric"];
       health: components["schemas"]["ConsoleHealthMetric"];
@@ -12051,6 +12134,12 @@ export interface components {
        * @description 现存账号服务有确认样本的各自当前周期用量之和，可能混合月度与总量周期；不是全站本月或今日流量，采集失败时仍可包含上次确认值
        */
       confirmed_used_bytes: number | null;
+      /** Delayed Customers */
+      delayed_customers: number;
+      /** Delayed Latest Sample At */
+      delayed_latest_sample_at: string | null;
+      /** Delayed Services */
+      delayed_services: number;
       /**
        * Freshness
        * @default last_confirmed_observation
@@ -14936,6 +15025,22 @@ export interface components {
       source: string | null;
       /** @default null */
       subscription: components["schemas"]["PublicSubscriptionContextOut"] | null;
+    };
+    /** PublicationOperationOut */
+    PublicationOperationOut: {
+      /** Id */
+      id: string;
+      /**
+       * Observed At
+       * Format: date-time
+       */
+      observed_at: string;
+      /** Order Id */
+      order_id: string | null;
+      /** Phase */
+      phase: string;
+      /** Status */
+      status: string;
     };
     /** QuotaImpactRow */
     QuotaImpactRow: {

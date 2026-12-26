@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { consoleResourceCatalogFixture } from "$lib/webapp/mockApi/consoleResourcePreview";
-import { comparePublication, groupComparison, type PublicationReport } from "./servicePublication";
+import {
+  comparePublication,
+  groupComparison,
+  publicationNextStep,
+  type PublicationReport,
+} from "./servicePublication";
 
 function report(): PublicationReport {
   const catalog = consoleResourceCatalogFixture();
@@ -30,6 +35,10 @@ function report(): PublicationReport {
     quota_bytes: 10,
     expires_at: now,
     observed_at: now,
+    subscription_generated: null,
+    request_history: "unknown",
+    last_request_at: null,
+    operation: null,
     subscription: {
       availability: "available",
       total: 1,
@@ -97,6 +106,29 @@ describe("per-service publication observations", () => {
     catalog.coverage = "partial";
     expect(comparePublication(data)[0].nodeWarning).toBeNull();
   });
+  it("prioritizes an uncertain outcome and never recommends rewriting a grant", () => {
+    const data = report();
+    expect(publicationNextStep(data)).toBe("pub_next_client");
+    data.catalog.hosts[0].is_hidden = true;
+    data.subscription.matched_host_ids = [];
+    expect(publicationNextStep(data)).toBe("pub_next_visibility");
+    data.observed_group_ids = [];
+    expect(publicationNextStep(data)).toBe("pub_next_grant");
+    data.subscription.availability = "denied";
+    expect(publicationNextStep(data)).toBe("pub_read_denied");
+    data.operation = {
+      id: "op",
+      phase: "delivery",
+      order_id: "order",
+      status: "unknown",
+      observed_at: data.observed_at,
+    };
+    expect(publicationNextStep(data)).toBe("pub_next_receipt");
+    data.operation = null;
+    data.identity = "conflict";
+    expect(publicationNextStep(data)).toBe("console_ops_next_review_identity");
+  });
+
   it("never applies shared template comparison to dedicated exits", () => {
     const data = report();
     data.resource_type = "dedicated";

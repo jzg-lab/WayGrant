@@ -97,3 +97,49 @@ export function comparePublication(report: PublicationReport) {
     };
   });
 }
+
+export function publicationNextStep(
+  report: PublicationReport,
+  result = servicePublication(report.catalog, report.configured_group_ids),
+  groups = groupComparison(report),
+  lines = comparePublication(report)
+) {
+  const { operation, subscription, identity } = report;
+  if (operation?.status === "unknown") return "pub_next_receipt";
+  if (identity === "conflict" || identity === "missing" || subscription.availability === "conflict")
+    return "console_ops_next_review_identity";
+  if (subscription.availability === "denied") return "pub_read_denied";
+  if (
+    report.sync_pending ||
+    report.sync_error ||
+    ["failed", "pending"].includes(operation?.status ?? "")
+  )
+    return "console_ops_next_inspect_operation_results";
+  if (
+    report.status !== "active" ||
+    identity === "revoked" ||
+    subscription.availability === "restricted"
+  )
+    return "pub_next_rights";
+  if (
+    identity !== "confirmed" ||
+    !report.observed_group_ids ||
+    report.catalog.coverage !== "complete"
+  )
+    return "console_ops_next_check_panel_source";
+  if (groups.some((row) => row.scopeMismatch) || lines.some((line) => line.reason === "unexpected"))
+    return "pub_next_grant";
+  if (report.terms_match === false) return "pub_next_rights";
+  if (lines.some((line) => line.nodeWarning)) return "pub_next_node";
+  if (!result || !result.visible.length || result.empty.length || result.omitted.length)
+    return "pub_next_visibility";
+  if (groups.some((row) => row.planMismatch)) return "pub_next_template";
+  if (subscription.availability !== "available") return "console_ops_next_check_panel_source";
+  if (
+    subscription.unclassified ||
+    subscription.duplicates ||
+    lines.some((line) => line.received !== true)
+  )
+    return "pub_next_filter";
+  return "pub_next_client";
+}

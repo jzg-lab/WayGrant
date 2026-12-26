@@ -1,14 +1,84 @@
 """Aggregate persisted business records without remote reads or entitlement writes."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
+from uuid import UUID
 
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.service_periods import as_utc
-from db.dal.admin_console_services_dal import business_status, cycle_pending, service_query
+from db.dal.admin_console_services_dal import (
+    business_status,
+    cycle_pending,
+    service_query,
+    usage_delayed,
+)
 from db.models import User
+from db.resource_operation_models import ResourceOperation
 from db.service_models import AccountAccessSync, DedicatedExit, ServiceConnection, UserService
+
+
+async def certificate_checks(session: AsyncSession, now: datetime) -> list[dict[str, object]]:
+    """Most recent confirmed publication per host. Only publication evidence, never a live probe."""
+    op = ResourceOperation
+    published = op.request["publication"]
+    newest = (op.completed_at.desc(), op.id.desc())
+    disabled = op.observation["values"]["is_disabled"].as_boolean()
+    latest = (
+        select(
+            op.target_id,
+            op.operation,
+            op.completed_at,
+            published["node_id"].as_string().label("node_id"),
+            published["certificate_expires_at"].as_string().label("expires_at"),
+            op.preview["affected_service_ids"].label("services"),
+            op.preview["affected_customer_ids"].label("customers"),
+            func.first_value(disabled)
+            .over(partition_by=op.target_id, order_by=newest)
+            .label("disabled"),
+            func.row_number()
+            .over(
+                partition_by=op.target_id,
+                order_by=(
+                    or_(
+                        op.operation == "host_delete",
+                        published["protocol"].as_string().is_not(None),
+                    ).desc(),
+                    *newest,
+                ),
+            )
+            .label("rank"),
+        )
+        .where(
+            op.status == "succeeded",
+            op.target_id.is_not(None),
+            op.completed_at.is_not(None),
+            op.operation.in_(("host_create", "host_update", "host_delete")),
+        )
+        .subquery()
+    )
+    checks: list[dict[str, object]] = []
+    for row in await session.execute(select(latest).where(latest.c.rank == 1)):
+        if row.disabled or row.operation == "host_delete" or not isinstance(row.expires_at, str):
+            continue
+        try:
+            host_id, node_id = str(UUID(str(row.target_id))), str(UUID(str(row.node_id)))
+            expiry = datetime.fromisoformat(row.expires_at)
+        except ValueError:
+            continue
+        if expiry.tzinfo is None or expiry > now + timedelta(hours=48):
+            continue
+        checks.append(
+            {
+                "host_id": host_id,
+                "node_id": node_id,
+                "expires_at": as_utc(expiry),
+                "confirmed_at": as_utc(row.completed_at),
+                "services": len(row.services) if isinstance(row.services, list) else None,
+                "customers": len(row.customers) if isinstance(row.customers, list) else None,
+            }
+        )
+    return sorted(checks, key=lambda item: str(item["expires_at"]))
 
 
 async def read_console_summary(session: AsyncSession, *, now: datetime) -> dict[str, object]:
@@ -77,6 +147,9 @@ async def read_console_summary(session: AsyncSession, *, now: datetime) -> dict[
                 ),
                 func.min(UserService.last_usage_sync_at),
                 func.max(UserService.last_usage_sync_at),
+                func.count(UserService.id).filter(usage_delayed(now)),
+                func.count(func.distinct(UserService.user_id)).filter(usage_delayed(now)),
+                func.max(UserService.last_usage_sync_at).filter(usage_delayed(now)),
             )
         )
     ).one()
@@ -167,6 +240,7 @@ async def read_console_summary(session: AsyncSession, *, now: datetime) -> dict[
     ).one()
     return {
         "observed_at": now,
+        "certificate_checks": await certificate_checks(session, now),
         "customers": dict(
             zip(("total", "with_services", "banned"), map(int, customers), strict=True)
         ),
@@ -184,6 +258,9 @@ async def read_console_summary(session: AsyncSession, *, now: datetime) -> dict[
             "services_total": total,
             "services_sampled": sampled,
             "services_with_errors": errors,
+            "delayed_services": int(usage[5]),
+            "delayed_customers": int(usage[6]),
+            "delayed_latest_sample_at": as_utc(usage[7]) if usage[7] is not None else None,
             "oldest_sample_at": as_utc(usage[3]) if usage[3] is not None else None,
             "latest_sample_at": as_utc(usage[4]) if usage[4] is not None else None,
             "availability": availability,

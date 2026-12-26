@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { decodeQr } from "./fixtures/decode-qr";
 import { installServiceReads, service } from "./fixtures/service-reads";
 
 const demo = "/demo/runtime/";
@@ -66,12 +67,17 @@ for (const [width, language] of [
     for (let index = 0; index < 2; index++) {
       const choice = choices.nth(index);
       const id = await choice.getAttribute("data-plan-choice");
+      const name = await choice.locator(".choice-head strong").innerText();
       await choice.click();
+      await expect(page.locator(".profile-name")).toHaveText("Yourouter-" + name);
       await expect(field).toHaveValue(new RegExp(id + "$"));
       await expect(qr).toBeVisible();
       const data = await qr.getAttribute("src");
       expect(data).toMatch(/^data:image\/png/);
       expect(data).not.toEqual(lastQr);
+      expect(await decodeQr(Buffer.from(data!.split(",")[1], "base64"))).toBe(
+        await field.inputValue()
+      );
       lastQr = data!;
       await expect(page.locator(".install-platform-trigger")).toHaveCount(0);
       await noOverflow(page);
@@ -79,6 +85,7 @@ for (const [width, language] of [
         await page.screenshot({ path: info.outputPath("selected.png"), animations: "disabled" });
         await page.locator(".selected-plan button").click();
         await expect(field).toHaveCount(0);
+        await expect(page.locator(".profile-name")).toHaveCount(0);
         await expect(qr).toHaveCount(0);
         await expect(choice).toBeFocused();
       }
@@ -164,6 +171,7 @@ test("same-name plans, unconfirmed usage and a removed selection do not expose a
   expect(fixture.state.subscriptionReads).toBe(0);
   await choices.first().click();
   await expect(page.locator(".service-subscription input")).toHaveValue(/private-service-a$/);
+  await expect(page.locator(".profile-name")).toHaveText("#aaaaaaaa · Yourouter-" + service.name);
   fixture.state.services = fixture.state.services.slice(1);
   fixture.state.total = 1;
   await fixture.refresh();

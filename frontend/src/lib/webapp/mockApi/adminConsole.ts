@@ -174,6 +174,11 @@ export function adminConsoleDemoResponse(url: URL, state: State): unknown {
     error: "not_configured",
   }));
   const sampled = services.filter((service) => service.last_usage_sync_at);
+  const isDelayed = (service: UserService) =>
+    service.connection_state === "ready" &&
+    service.status !== "cancelled" &&
+    Date.parse(service.expires_at) > Date.parse(now) &&
+    Date.parse(service.last_usage_sync_at ?? service.starts_at) < Date.parse(now) - 300_000;
   const times = sampled.map((service) => service.last_usage_sync_at!).sort();
   const count = (predicate: (service: UserService) => boolean) => services.filter(predicate).length;
   if (route === "/admin/console/summary") {
@@ -182,6 +187,8 @@ export function adminConsoleDemoResponse(url: URL, state: State): unknown {
       observed_at: now,
       timezone: "Asia/Shanghai",
       refresh_mode: "read_only_local_records",
+      backup: null,
+      certificate_checks: [],
       customers: {
         total: demoAccounts.size || 1,
         with_services: new Set(services.map((s) => s.user_id)).size,
@@ -222,6 +229,14 @@ export function adminConsoleDemoResponse(url: URL, state: State): unknown {
             : 0,
         services_total: services.length,
         services_sampled: sampled.length,
+        delayed_services: services.filter(isDelayed).length,
+        delayed_customers: new Set(services.filter(isDelayed).map((s) => s.user_id)).size,
+        delayed_latest_sample_at:
+          sampled
+            .filter(isDelayed)
+            .map((s) => s.last_usage_sync_at!)
+            .sort()
+            .at(-1) ?? null,
         services_with_errors: count((s) => !!s.usage_error),
         oldest_sample_at: times[0] || null,
         latest_sample_at: times.at(-1) || null,
@@ -335,6 +350,7 @@ export function adminConsoleDemoResponse(url: URL, state: State): unknown {
         return false;
       if (status === "sync_error") return !!s.sync_error;
       if (status === "sync_pending") return s.sync_pending;
+      if (status === "usage_delayed") return isDelayed(s);
       if (status === "usage_unconfirmed")
         return !s.last_usage_sync_at || !!s.usage_error || s.cycle_pending;
       if (status === "expiring")

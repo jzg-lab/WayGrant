@@ -87,6 +87,7 @@ export default defineConfig({
             { label: '项目接手指南', slug: 'reference/handoff' },
             { label: '文档维护规范', slug: 'reference/documentation' },
             { label: '管理员操作手册', slug: 'user-guide/admin-workflows' },
+            { label: '值班与恢复手册', slug: 'user-guide/on-call-recovery' },
             { label: '上游兼容索引', slug: 'upstream' },
             { label: '历史归档', slug: 'archive' },
             { label: '旧实施记录', slug: 'archive/implementation-history-20261024' },

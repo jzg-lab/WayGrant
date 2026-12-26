@@ -1,4 +1,4 @@
-"""Explicit opt-in r3 overrides for a newly created disposable Node only."""
+"""Explicit opt-in r3/r4/r5 overrides for a newly created disposable Node only."""
 
 from __future__ import annotations
 
@@ -72,24 +72,30 @@ async def install_adapter(fixture: LiveNode, name: str, image: str) -> None:
     source = Path(directory)
     if not directory or not source.is_absolute():
         raise ValueError("Adapter directory must be an explicit absolute local path")
-    manifest = object_dict(json.loads(MANIFEST.read_text()))
+    revision = os.environ.get("QA_SERVICE_OPERATIONS_ADAPTER_REVISION", "r3")
+    if revision not in {"r3", "r4", "r5"}:
+        raise ValueError("Unsupported adapter revision")
+    manifest_path = (
+        MANIFEST if revision == "r3" else MANIFEST.with_name(f"manifest-{revision}.json")
+    )
+    manifest = object_dict(json.loads(manifest_path.read_text()))
     if (
         manifest["schema"] != 1
-        or manifest["revision"] != "isolated-poc-r3"
+        or manifest["revision"] != "isolated-poc-" + revision
         or image != manifest["base_image"]
         or image != fixture.state["image"]
     ):
         raise ValueError("Adapter revision or original pinned base image mismatch")
     artifacts = object_dict(manifest["artifacts"])
     if set(artifacts) != {"main.js", "xray-linux-arm64"}:
-        raise ValueError("The reviewed r3 Node / unchanged Xray pair is mandatory")
+        raise ValueError("The reviewed Node / Xray pair is mandatory")
     destinations = ["/opt/app/dist/main.js", "/usr/local/bin/xray", "/usr/local/bin/rw-core"]
     report: dict[str, object] = {
         "kind": "prestart_disposable_node_override",
         "revision": manifest["revision"],
         "base_image": image,
         "base_image_is_patched": False,
-        "manifest_sha256": hashlib.sha256(MANIFEST.read_bytes()).hexdigest(),
+        "manifest_sha256": hashlib.sha256(manifest_path.read_bytes()).hexdigest(),
         "sources": manifest["sources"],
         "toolchain": manifest["toolchain"],
         "target": manifest["target"],

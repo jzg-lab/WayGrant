@@ -15,6 +15,8 @@ from pathlib import Path
 from typing import cast
 
 ROOT = Path(__file__).resolve().parent
+PATCHES = ("patch", "extra_patch", "mixed_patch")
+MANIFESTS = {"r3": "manifest.json", "r4": "manifest-r4.json", "r5": "manifest-r5.json"}
 
 
 def object_dict(value: object) -> dict[str, object]:
@@ -42,7 +44,9 @@ def check_inputs(manifest: dict[str, object], sources: Path) -> None:
     for entry in object_dict(manifest["sources"]).values():
         source = object_dict(entry)
         verify(sources / str(source["archive"]), source["sha256"])
-        verify(ROOT / str(source["patch"]), source["patch_sha256"])
+        for field in PATCHES:
+            if field == "patch" or field in source:
+                verify(ROOT / str(source[field]), source[f"{field}_sha256"])
         verify(ROOT / str(source["license"]), source["license_sha256"])
     tools = object_dict(manifest["toolchain"])
     verify(sources / str(tools["protoc_archive"]), tools["protoc_sha256"])
@@ -61,9 +65,11 @@ def prepare(manifest: dict[str, object], sources: Path, work: Path) -> None:
         verify(tree / str(source["upstream_license"]), source["license_sha256"])
         for file, sha256 in object_dict(source["locks"]).items():
             verify(tree / file, sha256)
-        patch = str(ROOT / str(source["patch"]))
-        command(["git", "apply", "--check", patch], tree)
-        command(["git", "apply", patch], tree)
+        for field in PATCHES:
+            if field in source:
+                patch = str(ROOT / str(source[field]))
+                command(["git", "apply", "--check", patch], tree)
+                command(["git", "apply", patch], tree)
     generated = object_dict(manifest["generated"])
     verify(work / "xray" / str(generated["path"]), generated["sha256"])
 
@@ -89,6 +95,8 @@ def check_tools(manifest: dict[str, object]) -> None:
 
 
 def build(manifest: dict[str, object], sources: Path, work: Path) -> None:
+    revision = str(manifest["revision"]).removeprefix("isolated-poc-")
+    path = ROOT / MANIFESTS[revision]
     check_tools(manifest)
     work.mkdir()  # An existing/partial workspace must never become a fresh successful build.
     prepare(manifest, sources, work)
@@ -146,6 +154,7 @@ def build(manifest: dict[str, object], sources: Path, work: Path) -> None:
         work / "xray" / str(generated["path"])
     ).read_bytes():
         raise ValueError("Generated protobuf differs from the frozen patch")
+    mixed = ["./proxy/hysteria/...", "./transport/internet/hysteria"] if revision == "r5" else []
     run(
         "go-tests",
         [
@@ -159,6 +168,7 @@ def build(manifest: dict[str, object], sources: Path, work: Path) -> None:
             "./proxy/vless/encoding",
             "./common/mux",
             "./app/proxyman/command",
+            *mixed,
         ],
         work / "xray",
     )
@@ -176,6 +186,7 @@ def build(manifest: dict[str, object], sources: Path, work: Path) -> None:
             "./proxy/vless/inbound",
             "./common/mux",
             "./app/proxyman/command",
+            *mixed,
         ],
         work / "xray",
     )
@@ -212,6 +223,7 @@ def build(manifest: dict[str, object], sources: Path, work: Path) -> None:
         ],
         node,
     )
+    checkpoint = ["test/usage-checkpoint.test.cjs"] if revision != "r3" else []
     run(
         "node-tests",
         [
@@ -220,6 +232,7 @@ def build(manifest: dict[str, object], sources: Path, work: Path) -> None:
             "--test-reporter=tap",
             "test/identity-cancel.test.cjs",
             "test/identity-scope.test.cjs",
+            *checkpoint,
         ],
         node,
     )
@@ -234,6 +247,10 @@ def build(manifest: dict[str, object], sources: Path, work: Path) -> None:
         "test/identity-cancel.test.cjs",
         "test/identity-scope.test.cjs",
     ]
+    if checkpoint:
+        changed.extend(
+            ["src/modules/stats/stats.module.ts", "src/modules/stats/stats.service.ts", *checkpoint]
+        )
     run("node-format", ["node_modules/.bin/oxfmt", "--check", *changed], node)
     run("node-lint", ["node_modules/.bin/oxlint", *changed], node)
     run("node-build", ["npm", "run", "build"], node)
@@ -246,7 +263,7 @@ def build(manifest: dict[str, object], sources: Path, work: Path) -> None:
         json.dumps(
             {
                 "revision": manifest["revision"],
-                "manifest_sha256": digest(ROOT / "manifest.json"),
+                "manifest_sha256": digest(path),
                 "toolchain": tools,
                 "artifact_sha256": hashes,
                 "protobuf_regenerated": True,
@@ -259,6 +276,7 @@ def build(manifest: dict[str, object], sources: Path, work: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--revision", choices=tuple(MANIFESTS), default="r3")
     parser.add_argument("mode", choices=("check", "build"))
     parser.add_argument(
         "--sources",
@@ -266,9 +284,7 @@ def main() -> None:
         required=True,
         help="Local directory with the three pinned archives; no archive downloads",
     )
-    parser.add_argument(
-        "--artifacts", type=Path, help="Also check the pinned r3 Node / unchanged Xray pair"
-    )
+    parser.add_argument("--artifacts", type=Path, help="Also check the pinned Node / Xray pair")
     parser.add_argument(
         "--work", type=Path, help="New, nonexistent build directory outside the repo"
     )
@@ -277,7 +293,10 @@ def main() -> None:
         parser.error("build requires --work and does not accept --artifacts")
     if args.mode == "check" and args.work is not None:
         parser.error("check does not accept --work")
-    manifest = object_dict(json.loads((ROOT / "manifest.json").read_text()))
+    path = ROOT / MANIFESTS[args.revision]
+    manifest = object_dict(json.loads(path.read_text()))
+    if manifest.get("revision") != "isolated-poc-" + args.revision:
+        parser.error("mismatched adapter revision")
     sources = Path(args.sources).resolve()
     work = Path(args.work).resolve() if args.work is not None else None
     if work is not None and (work.exists() or work.is_relative_to(ROOT.parents[1])):
@@ -295,7 +314,7 @@ def main() -> None:
     else:
         assert work is not None
         build(manifest, sources, work)
-        print("PASS: r3 Node / unchanged Xray pair reproduced; protobuf regenerated; tests passed")
+        print(f"PASS: {args.revision} Node / Xray reproduced; protobuf regenerated; tests passed")
 
 
 if __name__ == "__main__":

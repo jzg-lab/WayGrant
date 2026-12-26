@@ -12,12 +12,14 @@
   let {
     api,
     serviceId,
+    profileName,
     t,
     mode = "manual",
   }: {
     mode?: "manual" | "connect" | "guide" | "install";
     api: ApiClient["api"];
     serviceId: string;
+    profileName: string;
     t: Translate;
   } = $props();
   const quick = $derived(mode === "connect" || mode === "install");
@@ -154,7 +156,7 @@
         <ScanQrCode size={20} />
         <strong>{t("wa_services_subscription")}</strong>
       </div>
-      <p>{t("wa_services_import_hint")}</p>
+
       <div class="quick-code">
         <QrImageActions value={url} {t} filename="subscription-qr.png" layout="icon-column">
           {#snippet preview()}
@@ -163,6 +165,12 @@
         </QrImageActions>
       </div>
     {/if}
+    <p>
+      {#if quick}{t("wa_services_import_hint")}
+      {/if}
+      {t("wa_services_profile_name")}
+      <strong class="profile-name" dir="auto">{profileName}</strong>
+    </p>
     <CopyLinkField
       value={url}
       inputLabel={t("wa_services_subscription")}
@@ -203,6 +211,10 @@
     color: var(--muted);
     line-height: 1.6;
     overflow-wrap: anywhere;
+  }
+  .profile-name {
+    color: var(--text);
+    user-select: all;
   }
   .quick-import {
     gap: 12px;

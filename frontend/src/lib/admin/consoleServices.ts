@@ -24,6 +24,7 @@ export const consoleStatuses = [
   "sync_error",
   "sync_pending",
   "usage_unconfirmed",
+  "usage_delayed",
   "expiring",
 ] as const;
 export const consoleSorts = [

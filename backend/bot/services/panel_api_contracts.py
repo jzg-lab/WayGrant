@@ -71,6 +71,7 @@ class PanelApiOperation(StrEnum):
     USER_REVOKE = "users.revoke"
     USER_RESET_TRAFFIC = "users.reset-traffic"
     SUBSCRIPTION_BY_ID = "subscriptions.by-id"
+    USER_SUBSCRIPTION_HISTORY = "users.subscription-history"
     SUBSCRIPTION_CONFIG_RESOLVED = "subscription.config.resolved"
     SUBSCRIPTION_PAGE_CONFIG_LIST = "subscription-page-config.list"
     SUBSCRIPTION_PAGE_CONFIG_GET = "subscription-page-config.get"
@@ -361,6 +362,15 @@ PANEL_API_OPERATION_CONTRACTS: tuple[PanelApiOperationContract, ...] = (
         coverage=WRITE_COVERAGE,
     ),
     _contract(
+        PanelApiOperation.USER_SUBSCRIPTION_HISTORY,
+        "GET",
+        "/users/{userId}/subscription-request-history",
+        "/users",
+        generations=RW3_ONLY,
+        identity_sensitive=True,
+        compatibility_note="3.4.5 only. Read one verified identity and retain only a request time.",
+    ),
+    _contract(
         PanelApiOperation.SUBSCRIPTION_BY_ID,
         "GET",
         "/subscriptions/by-id/{userId}",
@@ -368,7 +378,6 @@ PANEL_API_OPERATION_CONTRACTS: tuple[PanelApiOperationContract, ...] = (
         generations=RW3_ONLY,
         identity_sensitive=True,
         compatibility_note="3.x payload selects numeric userIds.",
-        coverage=(PanelApiCoverage.UNIT,),
     ),
     _contract(
         PanelApiOperation.SUBSCRIPTION_CONFIG_RESOLVED,

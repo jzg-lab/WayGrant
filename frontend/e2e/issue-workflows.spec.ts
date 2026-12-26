@@ -1,6 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import sharp from "sharp";
-import jsQR from "jsqr";
+import { decodeQr } from "./fixtures/decode-qr";
 import ru from "../../locales/ru.json";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
@@ -215,13 +214,6 @@ for (const [device, viewport] of devices) {
     );
     await expect(dialog.getByRole("status")).toHaveText(ru.admin_user_merge_success);
   });
-}
-async function decodeQr(image: Buffer) {
-  const { data, info } = await sharp(image)
-    .ensureAlpha()
-    .raw()
-    .toBuffer({ resolveWithObject: true });
-  return jsQR(new Uint8ClampedArray(data), info.width, info.height)?.data;
 }
 async function noOverflow(page: Page) {
   expect(

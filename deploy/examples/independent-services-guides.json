@@ -242,7 +242,7 @@
               "buttons": [
                 {
                   "type": "external",
-                  "link": "https://github.com/chen08209/FlClash/releases",
+                  "link": "https://github.com/concord-net/FlClash/releases",
                   "text": {
                     "zh": "官方下载",
                     "en": "Official download",
@@ -764,7 +764,7 @@
               "buttons": [
                 {
                   "type": "external",
-                  "link": "https://github.com/chen08209/FlClash/releases",
+                  "link": "https://github.com/concord-net/FlClash/releases",
                   "text": {
                     "zh": "官方下载",
                     "en": "Official download",
@@ -1110,7 +1110,7 @@
               "buttons": [
                 {
                   "type": "external",
-                  "link": "https://github.com/chen08209/FlClash/releases",
+                  "link": "https://github.com/concord-net/FlClash/releases",
                   "text": {
                     "zh": "官方下载",
                     "en": "Official download",
@@ -1350,9 +1350,9 @@
                 "ru": "1. Используйте выбранный тариф"
               },
               "description": {
-                "zh": "以下步骤会导入当前套餐。此客户端尚未完成本项目真实订阅导入验证。",
-                "en": "The following steps import the selected plan. Import with this project has not yet been tested.",
-                "ru": "Следующие шаги добавят подписку выбранного тарифа. Импорт подписки этого проекта пока не проверен."
+                "zh": "先在“我的套餐”确认套餐名和到期日。同名时核对编号末八位。以下步骤适用于 Linux 桌面，具体菜单随版本而异。",
+                "en": "Check the plan and expiry under My plans. For matching names, compare the last eight ID characters. Linux desktop menus vary by version.",
+                "ru": "Проверьте тариф и срок действия в разделе тарифов. При одинаковых именах сравните последние восемь символов ID. Меню в Linux зависит от версии."
               },
               "buttons": [],
               "svgIconKey": "Info"
@@ -1389,9 +1389,9 @@
                 "ru": "3. Импортируйте эту услугу"
               },
               "description": {
-                "zh": "使用管理员为此客户端确认兼容的订阅格式。在客户端添加远程订阅／配置，粘贴这份服务的链接并命名。格式错误时联系管理员，不要把链接交给第三方转换网站。订阅链接是凭据，请勿分享。",
-                "en": "Use the subscription format confirmed for this client. Add a remote subscription/profile, paste this service link and name it. Ask the administrator about format errors; do not send the credential to third-party converters or other people.",
-                "ru": "Используйте формат подписки, подтверждённый для этого клиента. Добавьте удалённую подписку/профиль, вставьте ссылку этой услуги и задайте имя. При ошибке формата обратитесь к администратору. Не передавайте ссылку сторонним конвертерам или другим людям."
+                "zh": "复制本服务链接，在 Hiddify 点加号，选择从剪贴板添加。确认配置名与当前套餐一致。订阅链接是凭据，请勿分享。",
+                "en": "Copy this plan’s link. Select + in Hiddify and add from the clipboard. Check the profile name against your plan. Keep the link private.",
+                "ru": "Скопируйте ссылку тарифа. В Hiddify нажмите «+» и добавьте профиль из буфера обмена. Сверьте имя с тарифом. Не передавайте ссылку другим."
               },
               "buttons": [
                 {
@@ -1435,9 +1435,9 @@
                 "ru": "1. Используйте выбранный тариф"
               },
               "description": {
-                "zh": "以下步骤会导入当前套餐。此客户端尚未完成本项目真实订阅导入验证。",
-                "en": "The following steps import the selected plan. Import with this project has not yet been tested.",
-                "ru": "Следующие шаги добавят подписку выбранного тарифа. Импорт подписки этого проекта пока не проверен."
+                "zh": "先在“我的套餐”确认套餐名和到期日。同名时核对编号末八位。以下步骤适用于 Linux 桌面，具体菜单随版本而异。",
+                "en": "Check the plan and expiry under My plans. For matching names, compare the last eight ID characters. Linux desktop menus vary by version.",
+                "ru": "Проверьте тариф и срок действия в разделе тарифов. При одинаковых именах сравните последние восемь символов ID. Меню в Linux зависит от версии."
               },
               "buttons": [],
               "svgIconKey": "Info"
@@ -1456,7 +1456,7 @@
               "buttons": [
                 {
                   "type": "external",
-                  "link": "https://github.com/chen08209/FlClash/releases",
+                  "link": "https://github.com/concord-net/FlClash/releases",
                   "text": {
                     "zh": "官方下载",
                     "en": "Official download",
@@ -1474,9 +1474,9 @@
                 "ru": "3. Импортируйте эту услугу"
               },
               "description": {
-                "zh": "此客户端需要兼容的 Clash/Mihomo YAML 配置。在客户端添加远程订阅／配置，粘贴这份服务的链接并命名。格式错误时联系管理员，不要把链接交给第三方转换网站。订阅链接是凭据，请勿分享。",
-                "en": "This client needs compatible Clash/Mihomo YAML. Add a remote subscription/profile, paste this service link and name it. Ask the administrator about format errors; do not send the credential to third-party converters or other people.",
-                "ru": "Нужна совместимая конфигурация Clash/Mihomo YAML. Добавьте удалённую подписку/профиль, вставьте ссылку этой услуги и задайте имя. При ошибке формата обратитесь к администратору. Не передавайте ссылку сторонним конвертерам или другим людям."
+                "zh": "在“配置”中点加号，选择“链接”，填入建议名称和本服务链接并保存。若名称被截断，请把短编号放在开头。需要兼容的 Clash/Mihomo YAML。请勿向他人或转换网站分享链接。",
+                "en": "In Profiles, select + then Link. Enter the suggested name and this plan’s link, then save. Keep the short ID first for long names. Requires compatible Clash/Mihomo YAML. Never share the link with people or converters.",
+                "ru": "В профилях нажмите «+» и выберите «Ссылка». Укажите предложенное имя и ссылку тарифа, сохраните. Начните длинное имя с короткого ID. Нужен совместимый YAML Clash/Mihomo. Не передавайте ссылку людям и конвертерам."
               },
               "buttons": [
                 {
@@ -1717,7 +1717,7 @@
               "buttons": [
                 {
                   "type": "external",
-                  "link": "https://github.com/chen08209/FlClash/releases",
+                  "link": "https://github.com/concord-net/FlClash/releases",
                   "text": {
                     "zh": "官方下载",
                     "en": "Official download",

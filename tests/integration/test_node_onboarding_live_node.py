@@ -13,6 +13,7 @@ import json
 import logging
 import os
 from secrets import token_hex
+from urllib.parse import quote, urldefrag
 from uuid import UUID, uuid4
 
 import pytest
@@ -431,14 +432,25 @@ class OnboardingScenario(LiveScenario):
             },
         )
 
-    async def activate(self, node: ExitNode, owner: int) -> int:
-        terms = sample_terms(
-            name=node.prefix, quota_bytes=64 * 1024 * 1024, squad_uuids=[node.squad_id]
-        ).model_dump(mode="json")
-        result = await self.http(
-            "POST", "/api/admin/service-plans", {"terms": terms, "enabled": True}
-        )
-        plan = json_object(result["plan"])
+    async def activate(
+        self,
+        node: ExitNode,
+        owner: int,
+        *,
+        plan: dict[str, object] | None = None,
+        rule: str = "total",
+    ) -> int:
+        if plan is None:
+            terms = sample_terms(
+                name=node.prefix,
+                traffic_rule=rule,
+                quota_bytes=64 * 1024 * 1024,
+                squad_uuids=[node.squad_id],
+            ).model_dump(mode="json")
+            result = await self.http(
+                "POST", "/api/admin/service-plans", {"terms": terms, "enabled": True}
+            )
+            plan = json_object(result["plan"])
         result = await self.http(
             "POST",
             "/api/admin/services",
@@ -456,16 +468,7 @@ class OnboardingScenario(LiveScenario):
         await provision_service_identity(self.sessions, service_id, self.panel)
         await synchronize_service_usage(self.sessions, service_id, self.panel)
         service, connection = await self.saved(index)
-        checked(connection.state == "pending" and service.used_bytes == 0, "service_not_prepared")
-        await self.http(
-            "POST",
-            f"/api/admin/services/{service_id}/deliver",
-            {
-                "user_id": owner,
-                "expected_revision": service.revision,
-                "idempotency_key": uuid4().hex,
-            },
-        )
+        checked(connection.automatic_delivery and service.used_bytes == 0, "service_not_prepared")
         await deliver_service_identity(self.sessions, service_id, self.panel)
         service, connection = await self.saved(index)
         remote = await self.remote(index)
@@ -490,16 +493,22 @@ class OnboardingScenario(LiveScenario):
         )
         return index
 
-    async def subscription(
-        self, index: int, node: ExitNode, owner: int
-    ) -> tuple[int, dict[str, object]]:
+    async def subscription_target(self, index: int, node: ExitNode, owner: int) -> tuple[str, str]:
         remote = await self.remote(index)
         response = await self.http(
             "GET", f"/api/services/{self.services[index]}/subscription", actor=owner
         )
         url = string(json_object(response["subscription"])["subscription_url"])
-        checked(url == remote.get("subscriptionUrl"), "product_subscription_url_rewritten")
-        fetched = await self.tls.fetch(url, target=node, identity=string(remote["vlessUuid"]))
+        target, title = urldefrag(url)
+        checked(target == remote.get("subscriptionUrl"), "product_subscription_url_rewritten")
+        checked(title == quote("Yourouter-" + node.prefix, safe=""), "wrong_subscription_title")
+        return target, string(remote["vlessUuid"])
+
+    async def subscription(
+        self, index: int, node: ExitNode, owner: int
+    ) -> tuple[int, dict[str, object]]:
+        url, identity = await self.subscription_target(index, node, owner)
+        fetched = await self.tls.fetch(url, target=node, identity=identity)
         port = await subscription_client(node, fetched.outbound)
         self.report(
             "subscription_" + self.services[index],

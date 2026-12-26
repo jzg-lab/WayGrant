@@ -8468,6 +8468,46 @@
         "title": "Author",
         "type": "object"
       },
+      "BackupStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "attempted_at": {
+            "format": "date-time",
+            "title": "Attempted At",
+            "type": "string"
+          },
+          "last_dump_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Dump At"
+          },
+          "state": {
+            "enum": [
+              "started",
+              "failed",
+              "created",
+              "delivery_failed",
+              "archive_only"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "attempted_at",
+          "last_dump_at"
+        ],
+        "title": "BackupStatus",
+        "type": "object"
+      },
       "ButtonAppearance": {
         "additionalProperties": false,
         "properties": {
@@ -8854,6 +8894,60 @@
           "observed_at"
         ],
         "title": "ConsoleAccountOperationsOut",
+        "type": "object"
+      },
+      "ConsoleCertificateCheck": {
+        "properties": {
+          "confirmed_at": {
+            "format": "date-time",
+            "title": "Confirmed At",
+            "type": "string"
+          },
+          "customers": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customers"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "host_id": {
+            "title": "Host Id",
+            "type": "string"
+          },
+          "node_id": {
+            "title": "Node Id",
+            "type": "string"
+          },
+          "services": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Services"
+          }
+        },
+        "required": [
+          "host_id",
+          "node_id",
+          "confirmed_at",
+          "expires_at",
+          "services",
+          "customers"
+        ],
+        "title": "ConsoleCertificateCheck",
         "type": "object"
       },
       "ConsoleConnectionOut": {
@@ -11059,6 +11153,43 @@
               }
             ],
             "default": null
+          },
+          "traffic_customers": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Traffic Customers"
+          },
+          "traffic_observed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Traffic Observed At"
+          },
+          "traffic_services": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Traffic Services"
           }
         },
         "required": [
@@ -11772,6 +11903,20 @@
           "status": {
             "title": "Status",
             "type": "string"
+          },
+          "traffic_observed": {
+            "anyOf": [
+              {
+                "const": true,
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "所选 UTC 窗口中该节点确认有此身份的流量，缺项保留未知。",
+            "title": "Traffic Observed"
           },
           "user_id": {
             "title": "User Id",
@@ -13747,6 +13892,20 @@
             "title": "Identity",
             "type": "string"
           },
+          "last_request_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "面板对该身份记录的最近订阅请求，不能证明来源或成功导入。",
+            "title": "Last Request At"
+          },
           "last_usage_sync_at": {
             "anyOf": [
               {
@@ -13778,6 +13937,17 @@
             ],
             "default": null,
             "title": "Observed Group Ids"
+          },
+          "operation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicationOperationOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           },
           "plan_group_ids": {
             "anyOf": [
@@ -13845,6 +14015,16 @@
             "default": null,
             "title": "Remote Status"
           },
+          "request_history": {
+            "default": "unknown",
+            "enum": [
+              "observed",
+              "denied",
+              "unknown"
+            ],
+            "title": "Request History",
+            "type": "string"
+          },
           "resource_type": {
             "enum": [
               "shared",
@@ -13867,6 +14047,18 @@
           },
           "subscription": {
             "$ref": "#/components/schemas/SubscriptionLinesOut"
+          },
+          "subscription_generated": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Subscription Generated"
           },
           "sync_confirmed_at": {
             "anyOf": [
@@ -14417,6 +14609,25 @@
       },
       "ConsoleSummaryOut": {
         "properties": {
+          "backup": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BackupStatus"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "certificate_checks": {
+            "description": "最近一次成功发布时记录的期限已到或不足两日，影响范围为当次预览。未采样当前证书。",
+            "items": {
+              "$ref": "#/components/schemas/ConsoleCertificateCheck"
+            },
+            "title": "Certificate Checks",
+            "type": "array"
+          },
           "customers": {
             "$ref": "#/components/schemas/ConsoleCustomersMetric"
           },
@@ -14456,7 +14667,8 @@
           "services",
           "usage",
           "health",
-          "exits"
+          "exits",
+          "certificate_checks"
         ],
         "title": "ConsoleSummaryOut",
         "type": "object"
@@ -14511,6 +14723,26 @@
             ],
             "description": "现存账号服务有确认样本的各自当前周期用量之和，可能混合月度与总量周期；不是全站本月或今日流量，采集失败时仍可包含上次确认值",
             "title": "Confirmed Used Bytes"
+          },
+          "delayed_customers": {
+            "title": "Delayed Customers",
+            "type": "integer"
+          },
+          "delayed_latest_sample_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delayed Latest Sample At"
+          },
+          "delayed_services": {
+            "title": "Delayed Services",
+            "type": "integer"
           },
           "freshness": {
             "const": "last_confirmed_observation",
@@ -14578,6 +14810,9 @@
           "confirmed_used_bytes",
           "services_total",
           "services_sampled",
+          "delayed_services",
+          "delayed_customers",
+          "delayed_latest_sample_at",
           "services_with_errors",
           "oldest_sample_at",
           "latest_sample_at",
@@ -21316,6 +21551,47 @@
           "enabled"
         ],
         "title": "PublicSubscriptionGuidesOut",
+        "type": "object"
+      },
+      "PublicationOperationOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "observed_at": {
+            "format": "date-time",
+            "title": "Observed At",
+            "type": "string"
+          },
+          "order_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Id"
+          },
+          "phase": {
+            "title": "Phase",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "order_id",
+          "phase",
+          "status",
+          "observed_at"
+        ],
+        "title": "PublicationOperationOut",
         "type": "object"
       },
       "QuotaImpactRow": {

@@ -31,6 +31,7 @@ from bot.services.backup_archive import (
     write_zip_from_directory,
 )
 from bot.services.backup_restore_db import applied_migration_ids
+from bot.services.backup_status import BackupStatus, read_backup_status, write_backup_status
 from bot.services.backup_telegram import needs_backup_parts, send_backup_parts
 from bot.utils.app_version import resolve_app_version
 from config.settings import Settings
@@ -153,23 +154,42 @@ class BackupWorker:
     async def create_and_send_backup(
         self, *, backup_type: str = "scheduled", tolerate_delivery_failure: bool = False
     ) -> BackupResult:
-        result = await self.create_backup(backup_type=backup_type)
+        folder = self.settings.BACKUP_DIR
+        previous = await asyncio.to_thread(read_backup_status, folder)
+        status = BackupStatus(
+            state="started",
+            attempted_at=datetime.now(UTC),
+            last_dump_at=previous.last_dump_at if previous else None,
+        )
+        await asyncio.to_thread(write_backup_status, folder, status)
         try:
-            await self.send_backup(result)
-        except Exception:
-            if not tolerate_delivery_failure:
-                raise
-            from bot.middlewares.i18n import get_i18n_instance
+            result = await self.create_backup(backup_type=backup_type)
+            if result.db_dump_included:
+                status.last_dump_at = result.completed_at
+            try:
+                await self.send_backup(result)
+                status.state = "created" if result.db_dump_included else "archive_only"
+            except Exception:
+                status.state = "delivery_failed"
+                if not tolerate_delivery_failure:
+                    raise
+                from bot.middlewares.i18n import get_i18n_instance
 
-            logger.exception("Backup created but Telegram delivery failed")
-            result.warnings.append(
-                get_i18n_instance().gettext(
-                    self.settings.DEFAULT_LANGUAGE, "backup_created_delivery_failed"
+                logger.warning("Backup created but Telegram delivery failed")
+                result.warnings.append(
+                    get_i18n_instance().gettext(
+                        self.settings.DEFAULT_LANGUAGE, "backup_created_delivery_failed"
+                    )
                 )
-            )
+            finally:
+                self.prune_old_backups()
+            return result
+        except (Exception, asyncio.CancelledError):
+            if status.state != "delivery_failed":
+                status.state = "failed"
+            raise
         finally:
-            self.prune_old_backups()
-        return result
+            await asyncio.to_thread(write_backup_status, folder, status)
 
     async def create_backup(
         self,

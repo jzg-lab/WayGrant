@@ -144,6 +144,8 @@ for (const width of [1440, 390]) {
       await capture(page, check, info, "service");
       const label = labels("zh-hans");
       await expect(check).toContainText(label("pub_timezone"));
+      await expect(check.locator("[data-publication-next]")).toHaveText(label("pub_next_node"));
+      await expect(check).toContainText(label("pub_request_time"));
       await expect(check.locator("[data-line-state=returned]")).toContainText(
         label("protocol_node_offline")
       );
@@ -152,6 +154,49 @@ for (const width of [1440, 390]) {
       await expect(diagnostics.locator(".expiry-comparison")).toBeVisible();
       await expect(diagnostics).toContainText(consoleNodeServiceFixture.service.id);
       await capture(page, diagnostics, info, "service-diagnostics");
+      expect(fixture.writes()).toHaveLength(0);
+      fixture.finish();
+    });
+    test("triages grants, visibility, permissions, lost replies and drift without a write", async ({
+      page,
+    }, info) => {
+      const fixture = await installResources(page, "zh-hans");
+      const label = labels("zh-hans");
+      fixture.trace.issue = "grant";
+      await page.goto(
+        "/demo/runtime/admin/services" +
+          query +
+          "&service_id=" +
+          consoleNodeServiceFixture.service.id
+      );
+      const resources = page.locator("[data-service-resources]");
+      await resources.locator(":scope > summary").click();
+      const check = resources.locator("details.publication");
+      await check.locator("summary").click();
+      const next = check.locator("[data-publication-next]");
+      const refresh = check.getByRole("button", { name: label("refresh"), exact: true });
+      await expect(next).toHaveText(label("pub_next_grant"));
+      fixture.trace.issue = "";
+      fixture.catalog.hosts[0].is_hidden = true;
+      await refresh.click();
+      await expect(next).toHaveText(label("pub_next_visibility"));
+      fixture.catalog.hosts[0].is_hidden = false;
+      fixture.trace.issue = "denied";
+      await refresh.click();
+      await expect(next).toHaveText(label("pub_read_denied"));
+      await expect(check).toContainText(label("pub_request_denied"));
+      fixture.trace.issue = "receipt";
+      await refresh.click();
+      await expect(next).toHaveText(label("pub_next_receipt"));
+      await expect(check).toContainText("a".repeat(32));
+      await capture(page, check, info, "lost-reply");
+      fixture.trace.issue = "changed";
+      await refresh.click();
+      await expect(check.getByRole("alert")).toHaveText(label("pub_next_changed"));
+      await expect(check).not.toContainText("a".repeat(32));
+      await expect(check.getByRole("button", { name: label("pub_review_operations") })).toHaveCount(
+        0
+      );
       expect(fixture.writes()).toHaveLength(0);
       fixture.finish();
     });

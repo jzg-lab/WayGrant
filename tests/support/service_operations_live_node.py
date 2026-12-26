@@ -395,6 +395,9 @@ class LiveNode:
             await install_adapter(self, name, image)
         return name
 
+    def profile_config(self) -> dict[str, object]:
+        return node_config(self.origin_ip)
+
     async def setup(self) -> str:
         assert self.panel.base_url and self.panel.settings.PANEL_WRITE_MODE == "live"
         await self.require_local_docker()
@@ -426,16 +429,20 @@ class LiveNode:
             )
         ).strip()
         assert re.fullmatch(r"\d+\.\d+\.\d+\.\d+", self.origin_ip)
+        config = self.profile_config()
         profile = await self.create_resource(
-            "/config-profiles", {"name": self.prefix, "config": node_config(self.origin_ip)}
+            "/config-profiles", {"name": self.prefix, "config": config}
         )
         inbounds = await self.api("GET", f"/config-profiles/{profile}/inbounds")
         if isinstance(inbounds, dict):
             inbounds = inbounds.get("inbounds")
-        assert isinstance(inbounds, list) and len(inbounds) == 1
-        inbound = str(UUID(str(object_dict(inbounds[0])["uuid"])))
+        assert isinstance(inbounds, list)
+        expected = {row["tag"] for row in cast(list[dict[str, str]], config["inbounds"])}
+        bound = {row["tag"]: str(UUID(row["uuid"])) for row in inbounds}
+        assert len(inbounds) == len(expected) and bound.keys() == expected
+        inbound = bound["UC2_VLESS"]
         squad = await self.create_resource(
-            "/internal-squads", {"name": self.prefix, "inbounds": [inbound]}
+            "/internal-squads", {"name": self.prefix, "inbounds": list(bound.values())}
         )
         secret = object_dict(await self.api("GET", "/keygen"))["secretKey"]
         assert isinstance(secret, str) and secret and "\n" not in secret
@@ -453,7 +460,10 @@ class LiveNode:
                 "port": 2222,
                 "consumptionMultiplier": 1,
                 "nodeConsumptionMultiplier": 1,
-                "configProfile": {"activeConfigProfileUuid": profile, "activeInbounds": [inbound]},
+                "configProfile": {
+                    "activeConfigProfileUuid": profile,
+                    "activeInbounds": list(bound.values()),
+                },
             },
         )
         self.host_id = await self.create_resource(
@@ -503,39 +513,39 @@ class LiveNode:
         self.state["services"] = rows
         self.save()
 
+    def client_config(self, identity: str) -> dict[str, object]:
+        return {
+            "log": {"loglevel": "info"},
+            "inbounds": [
+                {
+                    "listen": "0.0.0.0",
+                    "port": 1080,
+                    "protocol": "socks",
+                    "settings": {"auth": "noauth", "udp": False},
+                }
+            ],
+            "outbounds": [
+                {
+                    "protocol": "vless",
+                    "settings": {
+                        "vnext": [
+                            {
+                                "address": self.prefix + "-node",
+                                "port": 12080,
+                                "users": [{"id": identity, "encryption": "none"}],
+                            }
+                        ]
+                    },
+                    "streamSettings": {"network": "tcp", "security": "none"},
+                }
+            ],
+        }
+
     async def client(self, identity: str) -> int:
         UUID(identity)
         index = len(self.ports)
         path = self.directory / f"client-{index}.json"
-        private_json(
-            path,
-            {
-                "log": {"loglevel": "info"},
-                "inbounds": [
-                    {
-                        "listen": "0.0.0.0",
-                        "port": 1080,
-                        "protocol": "socks",
-                        "settings": {"auth": "noauth", "udp": False},
-                    }
-                ],
-                "outbounds": [
-                    {
-                        "protocol": "vless",
-                        "settings": {
-                            "vnext": [
-                                {
-                                    "address": self.prefix + "-node",
-                                    "port": 12080,
-                                    "users": [{"id": identity, "encryption": "none"}],
-                                }
-                            ]
-                        },
-                        "streamSettings": {"network": "tcp", "security": "none"},
-                    }
-                ],
-            },
-        )
+        private_json(path, self.client_config(identity))
         name = await self.container(
             "client-" + str(index),
             IMAGE,

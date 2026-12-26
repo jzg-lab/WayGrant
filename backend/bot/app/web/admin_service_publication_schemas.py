@@ -21,6 +21,14 @@ class SubscriptionLinesOut(HttpResponseModel):
     duplicates: int | None = None
 
 
+class PublicationOperationOut(HttpResponseModel):
+    id: str
+    order_id: str | None
+    phase: str
+    status: str
+    observed_at: datetime
+
+
 class ConsoleServicePublicationOut(HttpResponseModel):
     service_id: str
     service_revision: int
@@ -46,4 +54,10 @@ class ConsoleServicePublicationOut(HttpResponseModel):
     observed_at: datetime
     catalog: ConsoleResourceCatalogOut
     subscription: SubscriptionLinesOut
+    subscription_generated: bool | None = None
+    request_history: Literal["observed", "denied", "unknown"] = "unknown"
+    last_request_at: datetime | None = Field(
+        default=None, description="面板对该身份记录的最近订阅请求，不能证明来源或成功导入。"
+    )
+    operation: PublicationOperationOut | None = None
     data_plane_verified: Literal[False] = False

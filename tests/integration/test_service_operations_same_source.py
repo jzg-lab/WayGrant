@@ -122,12 +122,10 @@ class SameSourceNode(LiveNode):
             return await super().client(identity)
         assert len(self.ports) == 1
         UUID(identity)
-        config = object_dict(json.loads((self.directory / "client-0.json").read_text()))
+        first = (self.directory / "client-0.json").read_text()
+        assert identity not in first, "Two distinct service credentials are required"
+        config = self.client_config(identity)
         object_rows(config["inbounds"])[0]["port"] = 1081
-        settings = object_dict(object_rows(config["outbounds"])[0]["settings"])
-        user = object_rows(object_rows(settings["vnext"])[0]["users"])[0]
-        assert user["id"] != identity, "Two distinct service credentials are required"
-        user["id"] = identity
         path = self.directory / "client-1.json"
         private_json(path, config)
         name = self.prefix + "-client-0"
@@ -157,6 +155,7 @@ class SameSourceNode(LiveNode):
                 observation.received, observation.outcome, observation.observer_ended_monotonic
             )
         finally:
+            self.evidence["target_stream"] = asdict(observation)
             if writer is not None:
                 writer.close()
                 with suppress(OSError, TimeoutError):
@@ -359,7 +358,12 @@ async def check_isolation(case: LiveScenario, fixture: SameSourceNode) -> None:
                 await asyncio.wait_for(writer.wait_closed(), 2)
 
 
-def run_same_source_regression() -> None:
+def run_same_source_regression(
+    exercise: Callable[[LiveScenario, SameSourceNode], Awaitable[None]] | None = None,
+    *,
+    first_quota: int = 64 * 1024 * 1024,
+    node_factory: Callable[[PanelApiService], SameSourceNode] | None = None,
+) -> None:
     require_environment()  # Validate opt-in and targets before scenario can create a schema.
     fixture: SameSourceNode | None = None
 
@@ -367,7 +371,7 @@ def run_same_source_regression() -> None:
         nonlocal fixture
         panel = _panel_service()
         try:
-            fixture = SameSourceNode(panel)
+            fixture = (node_factory or SameSourceNode)(panel)
         except BaseException:
             await panel.close_session()
             raise
@@ -381,8 +385,8 @@ def run_same_source_regression() -> None:
                 fixture.save()
             squad = await fixture.setup()
             case = LiveScenario(factory, fixture)
-            await case.prepare(squad)
-            await check_isolation(case, fixture)
+            await case.prepare(squad, first_quota=first_quota)
+            await (exercise or check_isolation)(case, fixture)
             report["state"] = "passed"
         except BaseException as exc:
             report["state"] = "failed"
@@ -727,10 +731,7 @@ def test_second_identity_reuses_first_client_container_and_preserves_original_co
     fixture.state = {"containers": [{"name": fixture.prefix + "-client-0"}]}
     first = "11111111-1111-4111-8111-111111111111"
     second = "22222222-2222-4222-8222-222222222222"
-    config: dict[str, object] = {
-        "inbounds": [{"port": 1080}],
-        "outbounds": [{"settings": {"vnext": [{"users": [{"id": first}]}]}}],
-    }
+    config = fixture.client_config(first)
     private_json(tmp_path / "client-0.json", config)
     original = (tmp_path / "client-0.json").read_bytes()
     docker = AsyncMock(side_effect=["", "", "127.0.0.1:12346"])

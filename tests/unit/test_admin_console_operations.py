@@ -1,6 +1,6 @@
 """UC-04/05 endpoints do not mutate rights or expose panel credentials on reads."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -124,6 +124,11 @@ class AdminConsoleOperationsTests(ServiceDatabaseTestCase):
             "isActive": True,
             "shortUuid": SECRET,
         }
+        history = [
+            {"userId": 7, "requestAt": "2025-01-02T03:04:05Z", "requestIp": SECRET},
+            {"userId": 7, "requestAt": "2025-01-01T03:04:05Z", "userAgent": "NEVER_EXPOSE"},
+        ]
+        inventory["/users/7/subscription-request-history"] = {"total": 2, "records": history}
         link = f"vless://{SECRET}@192.0.2.1:443?security={SECRET}#Host"
         inventory["/subscriptions/by-id/7"] = {
             "isFound": True,
@@ -152,6 +157,20 @@ class AdminConsoleOperationsTests(ServiceDatabaseTestCase):
         lines = report["subscription"]
         assert lines["availability"] == "available" and lines["matched_host_ids"] == [H1]
         assert lines["duplicates"] == 1 and lines["unclassified"] == 1 and lines["total"] == 3
+        assert report["subscription_generated"] is True
+        assert report["request_history"] == "observed"
+        assert report["last_request_at"] == "2025-01-02T03:04:05+00:00"
+        assert report["operation"] is not None
+        assert report["operation"]["phase"] in ("prepare", "delivery", "entitlement")
+        for bad in (
+            {"userId": 99, "requestAt": "2025-01-02T03:04:05Z"},
+            {"userId": 7, "requestAt": "2999-01-02T03:04:05Z"},
+            {"userId": 7, "requestAt": "yesterday"},
+        ):
+            history[1] = bad
+            value = await (await self.client.get(path, headers=self.admin)).json()
+            assert value["request_history"] == "unknown" and value["last_request_at"] is None
+            assert value["subscription"]["availability"] == "available"
         subscriber["username"] = "wrong"
         result = await (await self.client.get(path, headers=self.admin)).json()
         assert result["subscription"]["availability"] == "conflict"
@@ -160,7 +179,7 @@ class AdminConsoleOperationsTests(ServiceDatabaseTestCase):
         remote["description"] = "foreign"
         result = await (await self.client.get(path, headers=self.admin)).json()
         assert result["identity"] == "conflict" and result["observed_group_ids"] is None
-        assert not any("subscriptions" in call.args[1] for call in requests.await_args_list)
+        assert not any("subscription" in call.args[1] for call in requests.await_args_list)
 
     async def test_service_publication_restricted_and_unavailable_are_not_empty_success(
         self,
@@ -177,11 +196,46 @@ class AdminConsoleOperationsTests(ServiceDatabaseTestCase):
         assert (
             result["status"] == "paused" and result["subscription"]["availability"] == "restricted"
         )
-        assert not any("subscriptions" in call.args[1] for call in requests.await_args_list)
+        assert not any("subscription" in call.args[1] for call in requests.await_args_list)
         self.lookup.side_effect = TimeoutError(SECRET)
         response = await self.client.get(path, headers=self.admin)
         assert SECRET not in await response.text()
         assert (await response.json())["identity"] == "unavailable"
+
+    async def test_publication_does_not_resurface_recovered_worker_failure(self) -> None:
+        service_id, _ = await self.prepare_publication()
+        now = datetime.now(UTC)
+        async with self.sessions.begin() as session:
+            for n, state in enumerate(("failed", "succeeded"), 1):
+                timestamp = now + timedelta(seconds=n)
+                session.add(
+                    ServiceOperationExecution(
+                        id=f"{n:032x}",
+                        service_id=service_id,
+                        request_owner_id=2,
+                        phase="usage",
+                        target_revision=1,
+                        source="worker",
+                        status=state,
+                        attempt_count=1,
+                        created_at=timestamp,
+                        attempted_at=timestamp,
+                        completed_at=timestamp,
+                    )
+                )
+            for existing in await session.scalars(
+                select(ServiceOperationExecution).where(
+                    ServiceOperationExecution.source == "administrator"
+                )
+            ):
+                existing.status = "succeeded"
+                existing.completed_at = now
+        response = await self.client.get(
+            f"/api/admin/console/services/{service_id}/publication", headers=self.admin
+        )
+        assert response.status == 200
+        operation = (await response.json())["operation"]
+        assert operation["id"] == f"{2:032x}" and operation["status"] == "succeeded"
 
     async def test_publication_requires_matching_user_id_and_unambiguous_groups(self) -> None:
         service_id, remote = await self.prepare_publication()
@@ -200,7 +254,7 @@ class AdminConsoleOperationsTests(ServiceDatabaseTestCase):
         remote.pop("shortUuid")
         response = await (await self.client.get(path, headers=self.admin)).json()
         assert response["subscription"]["total"] is None
-        assert not any("subscriptions" in call.args[1] for call in requests.await_args_list)
+        assert not any("subscription" in call.args[1] for call in requests.await_args_list)
 
     async def test_publication_denied_or_connection_changed_during_read(self) -> None:
         service_id, remote = await self.prepare_publication()
@@ -208,7 +262,9 @@ class AdminConsoleOperationsTests(ServiceDatabaseTestCase):
         _, requests = inventory_panel(inventory_fixture())
 
         async def deny(method: str, endpoint: str, **kwargs: object) -> dict[str, object]:
-            if endpoint.startswith("/subscriptions/"):
+            if endpoint.startswith("/subscriptions/") or endpoint.endswith(
+                "/subscription-request-history"
+            ):
                 return {"error": True, "status_code": 403, "details": SECRET}
             return dict(await requests(method, endpoint, **kwargs))
 
@@ -217,6 +273,7 @@ class AdminConsoleOperationsTests(ServiceDatabaseTestCase):
         assert SECRET not in await response.text()
         subscription = (await response.json())["subscription"]
         assert subscription["availability"] == "denied" and subscription["total"] is None
+        assert (await response.json())["request_history"] == "denied"
 
         async def replace(*args: object, **kwargs: object) -> dict[str, object]:
             async with self.sessions.begin() as session:
@@ -245,7 +302,7 @@ class AdminConsoleOperationsTests(ServiceDatabaseTestCase):
         assert report["subscription"]["availability"] == "not_checked"
         assert report["observed_group_ids"] is None and report["used_bytes"] == 7
         self.lookup.assert_not_awaited()
-        assert not any("subscriptions" in call.args[1] for call in requests.await_args_list)
+        assert not any("subscription" in call.args[1] for call in requests.await_args_list)
 
     async def test_publication_dedicated_scope_only_uses_a_verified_binding(self) -> None:
         async with self.sessions.begin() as session:

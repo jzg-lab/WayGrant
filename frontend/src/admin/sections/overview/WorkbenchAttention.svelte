@@ -11,6 +11,8 @@
   } from "$components/ui/icons.js";
   import ConfigAlertsBanner from "../../ConfigAlertsBanner.svelte";
   import ServiceTodo from "../operations/ServiceTodo.svelte";
+  import { serviceDate } from "$lib/webapp/independentServices";
+  import type { ConsoleSummary } from "$lib/admin/consoleServices";
   import type { GlobalOperations } from "$lib/admin/consoleGlobalOperations";
   import { AdminBadge, AdminButton } from "$components/patterns/admin/index.js";
   import type { ConsoleNodesTranslate } from "$lib/admin/consoleNodesTypes";
@@ -22,6 +24,9 @@
     at,
     todos,
     todosLoading,
+    summary,
+    onHost,
+    onBackups,
     issues,
     showHealth,
     onNavigateSection,
@@ -36,6 +41,9 @@
     at: ConsoleNodesTranslate;
     todos: GlobalOperations | null;
     todosLoading: boolean;
+    summary: ConsoleSummary | null;
+    onHost: (host: string) => void;
+    onBackups: () => void;
     issues: { field: string; count: number }[];
     showHealth: () => void;
     onNavigateSection: (section: string) => void;
@@ -51,6 +59,17 @@
   function value(count: Count) {
     return count ?? at(count === null ? "console_unknown" : "loading");
   }
+  const backup = $derived(summary?.backup);
+  const backupLabels = $derived({
+    started: at("console_backup_started"),
+    failed: at("console_backup_failed"),
+    created: at("console_backup_created"),
+    archive_only: at("console_backup_archive_only"),
+    delivery_failed: at("console_backup_delivery_failed"),
+    unknown: at("console_backup_unknown"),
+  });
+  const date = (time: string | null | undefined) =>
+    time ? serviceDate(time) : at("console_unknown");
   const items = $derived([
     {
       key: "tasks",
@@ -130,6 +149,69 @@
     <small>{at("console_health_source")}</small>
   </div>
 {/if}
+{#if summary}
+  <div class="checks">
+    {#if summary.usage.delayed_services > 0}
+      <article data-check="usage">
+        <div>
+          <AdminBadge variant="warning" wrap>{at("console_filter_usage_delayed")}</AdminBadge>
+          {at("console_check_impact", {
+            services: summary.usage.delayed_services,
+            customers: summary.usage.delayed_customers,
+          })}
+          <small
+            >{at("console_delayed_latest")} {date(summary.usage.delayed_latest_sample_at)}</small
+          >
+        </div>
+        <AdminButton size="sm" onclick={() => openServices("usage_delayed")}
+          >{at("console_check_usage")}</AdminButton
+        >
+      </article>
+    {/if}
+    {#each summary.certificate_checks ?? [] as cert (cert.host_id)}
+      <article data-check="certificate">
+        <div>
+          <AdminBadge variant="warning" wrap
+            >{at("console_check_expiry")} · {date(cert.expires_at)}</AdminBadge
+          >
+          {at("console_certificate_host", {
+            host: cert.host_id.slice(-8),
+            node: cert.node_id.slice(-8),
+          })}
+          <small>
+            {at("console_certificate_scope")}
+            {date(cert.confirmed_at)} · {at("console_check_impact", {
+              services: cert.services ?? at("console_unknown"),
+              customers: cert.customers ?? at("console_unknown"),
+            })}
+          </small>
+        </div>
+        <AdminButton size="sm" onclick={() => onHost(cert.host_id)}
+          >{at("console_check_host")}</AdminButton
+        >
+      </article>
+    {/each}
+    <article data-check="backup">
+      <div>
+        <AdminBadge
+          wrap
+          variant={backup?.state === "failed" || backup?.state === "delivery_failed"
+            ? "danger"
+            : backup?.state === "started" || backup?.state === "archive_only"
+              ? "warning"
+              : "muted"}
+        >
+          {backupLabels[backup?.state ?? "unknown"]}
+        </AdminBadge>
+        {#if backup}{date(backup.attempted_at)}{/if}
+        <small>{at("console_last_dump")} <span>{date(backup?.last_dump_at)}</span></small>
+      </div>
+      <AdminButton variant="ghost" size="sm" onclick={onBackups}
+        >{at("nav_backups")}<ArrowRight size={14} aria-hidden="true" /></AdminButton
+      >
+    </article>
+  </div>
+{/if}
 <ConfigAlertsBanner {at} section="console-overview" onNavigate={onNavigateSection} />
 {#if todos?.operations.length}
   <div class="todo-list">
@@ -139,6 +221,11 @@
   </div>
 {/if}
 <div class="service-actions">
+  {#if summary?.health.sync_pending}
+    <AdminButton size="sm" onclick={() => openServices("sync_pending")}
+      >{at("console_filter_sync_pending")}</AdminButton
+    >
+  {/if}
   <AdminButton size="sm" onclick={() => openServices("expiring")}
     ><CalendarDays size={14} aria-hidden="true" />{at("console_filter_expiring")}</AdminButton
   >
@@ -151,6 +238,29 @@
 </div>
 
 <style>
+  .checks article {
+    display: flex;
+    align-items: center;
+    gap: 8px 16px;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--admin-border);
+    padding-block: 10px;
+    font-size: 13px;
+  }
+  .checks article > div {
+    flex: 1 1 18rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .checks small span {
+    white-space: nowrap;
+  }
+  .checks small {
+    display: block;
+    font-size: 12px;
+    color: var(--admin-muted);
+    margin-top: 4px;
+  }
   .signals {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));

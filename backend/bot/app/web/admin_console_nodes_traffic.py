@@ -1,18 +1,22 @@
 """UTC calendar-window totals, separate from inventory and tracking counters."""
 
+import asyncio
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from typing import cast
 from uuid import UUID
 
 from bot.app.web.admin_console_nodes_schemas import (
+    ConsoleNodeDetailOut,
     ConsoleNodeOut,
     ConsoleNodeTrafficPreset,
     ConsoleNodeTrafficWindowOut,
     ConsoleTrafficDayOut,
 )
+from bot.services.panel_api_compat import numeric_panel_user_id
 from bot.services.panel_api_service import PanelApiService
 from bot.utils.ttl_cache import AsyncTTLCache
+from db.dal.admin_console_nodes_dal import ServiceResourceRow
 
 
 def traffic_dates(preset: ConsoleNodeTrafficPreset, now: datetime) -> tuple[date, date]:
@@ -163,3 +167,65 @@ class NodeTrafficReader:
         if data.partial and result.error is None:
             result.error = "invalid_response"
         return result
+
+
+async def attach_service_activity(
+    result: ConsoleNodeDetailOut, panel: PanelApiService | None, rows: list[ServiceResourceRow]
+) -> None:
+    """Only expose positive matches in the current scope, never identities or raw traffic."""
+    window = result.traffic
+    if not panel or not window or not result.associations_complete or not rows:
+        return
+    bindings: dict[int, tuple[str, int]] = {}
+    for service, connection, _, user in rows:
+        if not connection or connection.state != "ready":
+            continue
+        identity = numeric_panel_user_id(connection.panel_user_uuid)
+        if identity is None:
+            continue
+        if identity in bindings:
+            return
+        bindings[identity] = (service.id, user.user_id)
+    if not bindings:
+        return
+    try:
+        async with asyncio.timeout(4):
+            data = await panel.get_multi_node_user_usage(
+                [result.node.id],
+                start=window.start_date.isoformat(),
+                end=window.end_date.isoformat(),
+                min_total_bytes=1,
+            )
+    except Exception:
+        return
+    nodes = data.get("nodes") if isinstance(data, dict) else None
+    if not isinstance(nodes, list) or len(nodes) != 1 or not isinstance(nodes[0], dict):
+        return
+    users = nodes[0].get("users")
+    if nodes[0].get("uuid") != result.node.id or not isinstance(users, list):
+        return
+    seen: set[int] = set()
+    active: set[tuple[str, int]] = set()
+    for row in users:
+        if not isinstance(row, dict):
+            return
+        identity = row.get("id")
+        amount = row.get("totalBytes")
+        if (
+            type(identity) is not int
+            or identity < 1
+            or identity in seen
+            or type(amount) is not int
+            or amount < 0
+        ):
+            return
+        seen.add(identity)
+        if amount > 0 and identity in bindings:
+            active.add(bindings[identity])
+    result.traffic_observed_at = datetime.now(UTC)
+    if active:
+        result.traffic_services = len(active)
+        result.traffic_customers = len({customer for _, customer in active})
+        for item in result.services:
+            if (item.id, item.user_id) in active:
+                item.traffic_observed = True

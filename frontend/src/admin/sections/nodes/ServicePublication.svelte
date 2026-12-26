@@ -1,6 +1,13 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
-  import { AdminButton, AdminBadge, AdminTable } from "$components/patterns/admin";
+  import { consoleAccessDenied } from "$lib/admin/consoleServices";
+  import { copyTextToClipboard } from "$lib/webapp/clipboard";
+  import {
+    AdminButton,
+    AdminBadge,
+    AdminTable,
+    AdminCopyableValue,
+  } from "$components/patterns/admin";
   import { builtApiPath, unwrap, type ApiClient } from "$lib/webapp/publicApi";
   import { navigateConsoleLink } from "$lib/admin/consoleNavigation";
   import { resourcesRouteUrl } from "$lib/admin/consoleResources";
@@ -14,6 +21,7 @@
   import { servicePublication } from "$lib/admin/resourceRelations";
   import {
     groupComparison,
+    publicationNextStep,
     comparePublication,
     type PublicationReport,
   } from "$lib/admin/servicePublication";
@@ -41,7 +49,11 @@
   );
 
   let loading = $state(false);
-  let failed = $state(false);
+  let failed = $state("");
+  let copyMessage = $state("");
+  async function copyOperation(id: string) {
+    copyMessage = at((await copyTextToClipboard(id)) ? "value_copied" : "console_copy_failed");
+  }
   const controller = new AbortController();
   onDestroy(() => controller.abort());
   const result = $derived(
@@ -52,7 +64,8 @@
   async function load() {
     if (loading) return;
     loading = true;
-    failed = false;
+    failed = "";
+    copyMessage = "";
     report = undefined;
     try {
       const value = unwrap(
@@ -66,8 +79,15 @@
       if (value.service_id !== resources.service_id || !value.catalog || !value.subscription)
         throw new Error("publication_unavailable");
       report = value;
-    } catch {
-      failed = true;
+    } catch (failure) {
+      const reason =
+        failure && typeof failure === "object" && "error" in failure ? failure.error : "";
+      failed =
+        reason === "service_revision_changed"
+          ? "pub_next_changed"
+          : consoleAccessDenied(failure) || reason === "admin_required"
+            ? "pub_next_permission"
+            : "console_catalog_load_failed";
     } finally {
       loading = false;
     }
@@ -88,7 +108,7 @@
 >
   <summary>{at("publish_service")}</summary>
   {#if loading}<p role="status">{at("loading")}</p>
-  {:else if failed}<p role="alert">{at("console_catalog_load_failed")}</p>
+  {:else if failed}<p role="alert">{at(failed)}</p>
   {:else if report}
     {@const sub = report.subscription}
     <div class="report">
@@ -106,6 +126,41 @@
           "pub_timezone"
         )}
       </p>
+      <section class="review" aria-label={at("console_ops_next_steps")}>
+        <strong>{at("console_ops_next_steps")}</strong>
+        <p data-publication-next>
+          {at(
+            service && !canReview
+              ? "pub_next_changed"
+              : publicationNextStep(report, result, groups, lines)
+          )}
+        </p>
+        {#if report.operation}
+          {@const operation = report.operation}
+          <div class="heading">
+            <span
+              >{at(consoleServiceLabel("phase", operation.phase))} · {at(
+                consoleServiceLabel("operation", operation.status)
+              )} · {serviceDate(operation.observed_at)}</span
+            >
+            <AdminCopyableValue
+              wrap
+              kind="operation"
+              value={operation.id}
+              copyLabel={at("copy_value", { value: operation.id })}
+              oncopy={copyOperation}
+            />
+          </div>
+          {#if copyMessage}<span role="status">{copyMessage}</span>{/if}
+        {/if}
+        <div class="heading">
+          {#if canReview}
+            <AdminButton onclick={() => (diagnostics = true)}
+              >{at("pub_review_operations")}</AdminButton
+            >
+          {/if}
+        </div>
+      </section>
       <p>
         {at("pub_revisions", {
           purchase: report.purchase_revision,
@@ -161,6 +216,13 @@
           ? serviceDate(report.sync_confirmed_at)
           : at("console_unknown")}
       </p>
+      <p>{at("pub_generated")} · {mark(report.subscription_generated ?? null)}</p>
+      <p>
+        {at("pub_request_time")} · {report.request_history === "observed" && report.last_request_at
+          ? serviceDate(report.last_request_at)
+          : at("console_unknown")}
+      </p>
+      {#if report.request_history === "denied"}<p>{at("pub_request_denied")}</p>{/if}
       <strong
         >{result
           ? at("publish_visible", { count: result.visible.length })
@@ -215,9 +277,6 @@
   {/if}
   <div class="heading">
     <AdminButton disabled={loading} onclick={load}>{at("refresh")}</AdminButton>
-    {#if canReview}
-      <AdminButton onclick={() => (diagnostics = true)}>{at("pub_review_operations")}</AdminButton>
-    {/if}
   </div>
 </details>
 {#if diagnostics && canReview && service}<ServiceDiagnosticsDialog
@@ -240,6 +299,13 @@
     cursor: pointer;
     padding-block: 8px;
     font-weight: 600;
+  }
+  .review {
+    display: grid;
+    gap: 8px;
+    grid-template-columns: minmax(0, 1fr);
+    border-inline-start: 3px solid var(--accent);
+    padding-inline-start: 12px;
   }
   .heading {
     display: flex;

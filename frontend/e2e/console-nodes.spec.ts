@@ -185,7 +185,20 @@ async function installNodesApi(page: Page, mode = "normal", language = "ru") {
                         ok: true,
                         ...detail,
                         ...(mode === "slow-refresh"
-                          ? { service_total: 26, customer_total: 26 }
+                          ? {
+                              service_total: 26,
+                              customer_total: 26,
+                              traffic,
+                              traffic_observed_at: "2026-10-24T08:35:00Z",
+                              associations_complete: true,
+                              coverage: "complete",
+                              traffic_services: 2,
+                              traffic_customers: 1,
+                              services: detail.services.map((item) => ({
+                                ...item,
+                                traffic_observed: true,
+                              })),
+                            }
                           : {}),
                         node: withLocalMetadata(selectedNode),
                         ...(mode === "visual" ? { traffic } : {}),
@@ -1001,6 +1014,9 @@ for (const width of [1280, 390]) {
         .locator(".metric-history-card")
         .evaluate((element) => element.getBoundingClientRect().height)
     ).toBeLessThan(150);
+    await expect(detail.locator("[data-activity-summary]")).toContainText("2 份服务，1 名客户");
+    await expect(detail.locator("[data-activity-summary]")).toContainText("当前连接未知");
+    await expect(detail.locator(".related-services")).toContainText("所选时段有流量记录");
     const pagination = detail.locator(".node-related-panel .admin-pagination");
     const fits = await pagination.evaluate((element) => {
       const box = element.getBoundingClientRect();

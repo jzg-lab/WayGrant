@@ -58,6 +58,7 @@
     "Exact-state squad update, chunked at 500 users. 2.8.1 selects UUIDs with uuids and returns affectedRows; 3.x selects numeric userIds and returns 204. An empty target state uses per-user PATCH because 3.0.0 returns A088/500.": "按每批 500 用户更新精确节点组状态。2.8.1 传 uuids、返回 affectedRows；3.x 传数值 userIds、返回 204。空目标逐用户 PATCH，因为 3.0.0 返回 A088/500。",
     "Path identity follows the UUID/numeric-id generation.": "路径标识遵循 UUID／数值 ID 代。",
     "2.8 payload selects userUuids.": "2.8 请求通过 userUuids 选择用户。",
+    "3.4.5 only. Read one verified identity and retain only a request time.": "仅核对 3.4.5 的单份已确认身份，只保留订阅请求时间。",
     "3.x payload selects numeric userIds.": "3.x 请求通过数值 userIds 选择用户。",
     "404 for a missing entity is idempotent success; route absence is distinct.": "实体不存在的 404 视为幂等成功，路由不存在另行处理。",
     "GET intentionally carries requestHeaders in a JSON body as required upstream.": "按上游要求，GET 有意在 JSON 正文携带 requestHeaders。",

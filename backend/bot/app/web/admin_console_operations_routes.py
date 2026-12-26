@@ -18,7 +18,10 @@ from bot.app.web.admin_console_operations_schemas import (
     ConsoleServiceRetryBody,
     ConsoleServiceRetryOut,
 )
-from bot.app.web.admin_service_publication_schemas import ConsoleServicePublicationOut
+from bot.app.web.admin_service_publication_schemas import (
+    ConsoleServicePublicationOut,
+    PublicationOperationOut,
+)
 from bot.app.web.context import get_panel_service, get_session_factory
 from bot.app.web.request_parsing import parse_body_or_400
 from bot.app.web.route_contracts import (
@@ -30,7 +33,9 @@ from bot.app.web.route_contracts import (
 from bot.services.service_diagnostics import service_diagnostics
 from bot.services.service_preflight import service_preflight
 from bot.services.service_publication import publication_context, service_publication
+from config.service_periods import as_utc
 from db.dal.admin_console_nodes_dal import read_service_resources
+from db.dal.global_service_operations_dal import worker_recovered
 from db.dal.service_operations_dal import (
     list_operation_records,
     retry_block_reason,
@@ -41,6 +46,7 @@ from db.models import User
 from db.service_models import (
     DedicatedExit,
     ServiceConnection,
+    ServiceOperationExecution,
     ServiceOrder,
     ServicePlan,
     UserService,
@@ -94,6 +100,33 @@ async def admin_console_service_publication_route(request: web.Request) -> web.R
             != context
         ):
             return _private(_error(409, "service_revision_changed"))
+        execution = await session.scalar(
+            select(ServiceOperationExecution)
+            .where(
+                ServiceOperationExecution.service_id == service_id,
+                ServiceOperationExecution.request_owner_id == current[0][0].user_id,
+                ServiceOperationExecution.target_revision == report.service_revision,
+                ServiceOperationExecution.status != "superseded",
+                ~worker_recovered(),
+            )
+            .order_by(
+                ServiceOperationExecution.status.in_(("failed", "unknown")).desc(),
+                (ServiceOperationExecution.status == "pending").desc(),
+                ServiceOperationExecution.created_at.desc(),
+                ServiceOperationExecution.id.desc(),
+            )
+            .limit(1)
+        )
+        if execution:
+            report.operation = PublicationOperationOut(
+                id=execution.id,
+                order_id=execution.order_id,
+                phase=execution.phase,
+                status=execution.status,
+                observed_at=as_utc(
+                    execution.completed_at or execution.attempted_at or execution.created_at
+                ),
+            )
     return _private(_ok(report.model_dump(mode="json")))
 
 

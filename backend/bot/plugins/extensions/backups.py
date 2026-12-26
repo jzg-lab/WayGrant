@@ -219,11 +219,16 @@ def initialize_backup_extensions(settings: object) -> None:
     set_registry(registry)
 
 
-def restore_archive_extensions(archive_path: Path) -> None:
+def restore_archive_extensions(archive_path: Path, *, themes_dir: Path) -> None:
     import tempfile
 
     with (
         tempfile.TemporaryDirectory(prefix="extension-restore-") as staging,
         ZipFile(archive_path) as archive,
     ):
+        from config.theme_packages.backup import prepare_restore, restore_themes
+
+        themes = prepare_restore(archive, Path(staging))
+        if themes is not None:
+            restore_themes(themes, themes_dir.expanduser())
         restore_extensions(prepare_extensions(archive, Path(staging)))

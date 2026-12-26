@@ -57,6 +57,7 @@ export async function installResources(page: Page, language: Language) {
     fail: "" as "" | "reject" | "after" | "evidence" | "retry",
     drift: false,
     unclassifiedOnly: false,
+    issue: "" as "" | "grant" | "denied" | "receipt" | "changed",
     available: true,
   };
   const row = async () => {
@@ -101,7 +102,10 @@ export async function installResources(page: Page, language: Language) {
         total: 0,
       });
     if (path === `/admin/console/services/${consoleNodeServiceFixture.service.id}/publication`) {
+      if (trace.issue === "changed") return reply({ ok: false, error: "service_revision_changed" });
       const groupIds = [catalog.groups[0].id];
+      const denied = trace.issue === "denied";
+      const missing = trace.issue === "grant" || catalog.hosts[0].is_hidden;
       const service = consoleNodeServiceFixture.service;
       return reply({
         ok: true,
@@ -115,7 +119,7 @@ export async function installResources(page: Page, language: Language) {
         resource_type: "shared",
         plan_group_ids: groupIds,
         configured_group_ids: groupIds,
-        observed_group_ids: groupIds,
+        observed_group_ids: trace.issue === "grant" ? [] : groupIds,
         identity: "confirmed",
         remote_status: "ACTIVE",
         terms_match: true,
@@ -128,11 +132,22 @@ export async function installResources(page: Page, language: Language) {
         expires_at: service.expires_at,
         observed_at: catalog.observed_at,
         catalog,
-        subscription: {
-          availability: "available",
+        subscription_generated: true,
+        request_history: denied ? "denied" : "observed",
+        last_request_at: denied ? null : catalog.observed_at,
+        operation: {
+          id: "a".repeat(32),
+          order_id: null,
+          phase: "delivery",
+          status: trace.issue === "receipt" ? "unknown" : "succeeded",
           observed_at: catalog.observed_at,
-          total: trace.unclassifiedOnly ? 4 : 1,
-          matched_host_ids: trace.unclassifiedOnly ? [] : [catalog.hosts[0].id],
+        },
+        subscription: {
+          availability: denied ? "denied" : "available",
+          observed_at: denied ? null : catalog.observed_at,
+          total: denied ? null : missing ? 0 : trace.unclassifiedOnly ? 4 : 1,
+          matched_host_ids:
+            denied || missing || trace.unclassifiedOnly ? [] : [catalog.hosts[0].id],
           renamed_host_ids: [],
           duplicates: 0,
           unclassified: trace.unclassifiedOnly ? 4 : 0,

@@ -7,6 +7,7 @@ from pydantic import Field
 
 from bot.app.web.http_contracts import HttpResponseModel
 from bot.app.web.service_schemas import UserServiceOut
+from bot.services.backup_status import BackupStatus
 from config.service_periods import as_utc
 from config.service_plans import ServicePlanTerms
 from db.dal.admin_console_services_dal import ServiceDetailRow
@@ -113,6 +114,9 @@ class ConsoleUsageMetric(HttpResponseModel):
     )
     services_total: int
     services_sampled: int = Field(description="具有最后确认用量时间的服务数，不保证当前采集成功")
+    delayed_services: int
+    delayed_customers: int
+    delayed_latest_sample_at: datetime | None
     services_with_errors: int
     oldest_sample_at: datetime | None
     latest_sample_at: datetime | None
@@ -168,6 +172,15 @@ class ConsoleExitsMetric(HttpResponseModel):
     )
 
 
+class ConsoleCertificateCheck(HttpResponseModel):
+    host_id: str
+    node_id: str
+    confirmed_at: datetime
+    expires_at: datetime
+    services: int | None
+    customers: int | None
+
+
 class ConsoleSummaryOut(HttpResponseModel):
     observed_at: datetime
     customers: ConsoleCustomersMetric
@@ -175,5 +188,9 @@ class ConsoleSummaryOut(HttpResponseModel):
     usage: ConsoleUsageMetric
     health: ConsoleHealthMetric
     exits: ConsoleExitsMetric
+    backup: BackupStatus | None = None
+    certificate_checks: list[ConsoleCertificateCheck] = Field(
+        description="最近一次成功发布时记录的期限已到或不足两日，影响范围为当次预览。未采样当前证书。"
+    )
     refresh_mode: Literal["read_only_local_records"] = "read_only_local_records"
     timezone: Literal["Asia/Shanghai"] = "Asia/Shanghai"

@@ -134,6 +134,10 @@
   let plans = $state<GroupPlans>("loading");
   let todosLoading = $state(true);
   const currentUrl = typeof window === "undefined" ? "" : window.location.href;
+  function navigate(url: URL) {
+    window.history.pushState(null, "", url);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  }
   function openServices(status = "all", q = "") {
     const url = servicesRouteUrl(
       window.location.href,
@@ -145,8 +149,7 @@
       },
       routePrefix
     );
-    window.history.pushState(null, "", url);
-    window.dispatchEvent(new PopStateEvent("popstate"));
+    navigate(url);
   }
   function openSection(section: string, status = "", action = "") {
     let url: URL;
@@ -183,8 +186,7 @@
       if (action) url.searchParams.set("action", action);
       if (section === "nodes") url.searchParams.delete("nodes_view");
     }
-    window.history.pushState(null, "", url);
-    window.dispatchEvent(new PopStateEvent("popstate"));
+    navigate(url);
   }
   function openNodes(status: NodesRoute["status"] = "all", query = "", nodeId = "") {
     const url = nodesRouteUrl(
@@ -193,8 +195,7 @@
       routePrefix
     );
     url.searchParams.delete("nodes_view");
-    window.history.pushState(null, "", url);
-    window.dispatchEvent(new PopStateEvent("popstate"));
+    navigate(url);
   }
   function openTodo(serviceId: string) {
     const url = operationsRouteUrl(
@@ -208,8 +209,7 @@
       },
       routePrefix
     );
-    window.history.pushState(null, "", url);
-    window.dispatchEvent(new PopStateEvent("popstate"));
+    navigate(url);
   }
   function openNode(id: string) {
     openNodes("all", "", id);
@@ -436,6 +436,16 @@
       {at}
       {todos}
       {todosLoading}
+      summary={localFailed ? null : summary}
+      onBackups={() => openSection("backups")}
+      onHost={(resourceId) =>
+        navigate(
+          resourcesRouteUrl(
+            window.location.href,
+            { kind: "host", query: "", resourceId },
+            routePrefix
+          )
+        )}
       nodeCounts={inventoryStale ? { offline: null, unknown: null } : nodeCounts}
       waiting={supportStats?.awaiting_admin ?? (feedbackLoading ? undefined : null)}
       issues={summary && !localFailed
@@ -463,12 +473,7 @@
         onopen={(userId) => {
           customerPickerTrigger = null;
           pickingCustomer = null;
-          window.history.pushState(
-            null,
-            "",
-            nodeRelatedUrl(window.location.href, { userId }, routePrefix)
-          );
-          window.dispatchEvent(new PopStateEvent("popstate"));
+          navigate(nodeRelatedUrl(window.location.href, { userId }, routePrefix));
         }}
       />
     {:catch}<p role="alert">

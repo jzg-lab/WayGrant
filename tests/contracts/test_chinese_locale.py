@@ -205,11 +205,18 @@ def test_chinese_client_guide_example_uses_existing_schema() -> None:
         "androidTV": 1,
         "appleTV": 2,
     }
-    for content in config["platforms"].values():
+    for platform, content in config["platforms"].items():
         for app in content["apps"]:
             assert not app["featured"]
             assert len(app["blocks"]) == 4
-            assert "尚未完成" in app["blocks"][0]["description"]["zh"]
+            introduction = app["blocks"][0]["description"]
+            if platform == "linux" and app["name"] in ("Hiddify", "FlClash"):
+                assert all("Linux" in introduction[locale] for locale in ("zh", "en", "ru"))
+                assert "编号末八位" in introduction["zh"]
+                action = "剪贴板" if app["name"] == "Hiddify" else "Clash/Mihomo YAML"
+                assert action in app["blocks"][2]["description"]["zh"]
+            else:
+                assert "尚未完成" in introduction["zh"]
             buttons = [button for block in app["blocks"] for button in block["buttons"]]
             assert any(button["link"] == "{{SUBSCRIPTION_LINK}}" for button in buttons)
             assert all(

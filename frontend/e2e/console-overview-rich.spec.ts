@@ -29,6 +29,33 @@ async function install(page: Page, language: string, scenario = "normal") {
                 harness.paths.push(path);
                 if (harness.fail && url.pathname === "/admin/support/stats")
                   return { ok: false, error: "temporarily_unavailable" };
+                if (scenario === "duty" && url.pathname === "/admin/console/summary") {
+                  const result = await props.api(path, options);
+                  return {
+                    ...result,
+                    usage: {
+                      ...(result.usage as Reply),
+                      delayed_services: 3,
+                      delayed_customers: 2,
+                      delayed_latest_sample_at: null,
+                    },
+                    backup: {
+                      state: "delivery_failed",
+                      attempted_at: "2026-12-25T08:10:00Z",
+                      last_dump_at: "2026-12-25T08:09:00Z",
+                    },
+                    certificate_checks: [
+                      {
+                        host_id: detail.hosts[0].id,
+                        node_id: node.id,
+                        expires_at: "2026-12-26T08:10:00Z",
+                        confirmed_at: "2026-12-20T00:00:00Z",
+                        services: 5,
+                        customers: 4,
+                      },
+                    ],
+                  };
+                }
                 if (scenario === "denied" && url.pathname === "/admin/console/summary")
                   return { ok: false, error: "forbidden" };
                 if (
@@ -542,3 +569,51 @@ test("catalog access denial clears the workbench", async ({ page }) => {
   await expect(page.locator(".console-overview")).toHaveAttribute("aria-busy", "false");
   await expect(page.locator("[data-node-card-id], [data-ticket-id], .service-todo")).toHaveCount(0);
 });
+
+for (const width of [1440, 390]) {
+  for (const language of ["zh-hans", "en", "ru"]) {
+    test(
+      "duty checks link to the selected records " + language + " " + width,
+      async ({ page }, info) => {
+        await install(page, language, "duty");
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto("/demo/runtime/admin/console-overview?mock=services");
+        const locale = JSON.parse(readFileSync("../locales/" + language + ".json", "utf8"));
+        const checks = page.locator("[data-overview-todos] .checks");
+        const usage = checks.locator("[data-check=usage]");
+        const host = checks.locator("[data-check=certificate]");
+        const backup = checks.locator("[data-check=backup]");
+        await expect(usage).toContainText(locale.admin_console_filter_usage_delayed);
+        await expect(usage).toContainText(locale.admin_console_unknown);
+        await expect(backup).toContainText(locale.admin_console_backup_delivery_failed);
+        await expect(host).toContainText(locale.admin_console_certificate_scope);
+        await expect(host).toContainText(consoleNodeDetailFixture.hosts[0].id.slice(-8));
+        expect(await checks.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(
+          1
+        );
+        await checks.screenshot({ path: info.outputPath("duty.png"), animations: "disabled" });
+        if (language !== "zh-hans") return;
+        await expect(usage).toContainText("3 份服务 · 2 名客户");
+        await expect(host).toContainText("5 份服务 · 4 名客户");
+        await usage.getByRole("button").focus();
+        await page.keyboard.press("Enter");
+        await expect(page).toHaveURL(/status=usage_delayed/);
+        await expect(page.locator(".console-services")).toContainText(
+          locale.admin_console_filter_usage_delayed
+        );
+        await page.goBack();
+        await host.getByRole("button").click();
+        await expect(page).toHaveURL(
+          new RegExp("resource_id=" + consoleNodeDetailFixture.hosts[0].id)
+        );
+        await expect(page.getByRole("dialog")).toBeVisible();
+        await page.goBack();
+        await backup.getByRole("button").click();
+        await expect(page).toHaveURL(/admin\/backups/);
+        await expect(page.locator(".backups-layout")).toBeVisible();
+        await page.goBack();
+        await expect(backup).toBeVisible();
+      }
+    );
+  }
+}

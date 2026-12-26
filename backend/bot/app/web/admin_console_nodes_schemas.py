@@ -207,6 +207,9 @@ class ConsoleNodeServiceOut(HttpResponseModel):
     status: str
     connection_state: str | None
     currently_eligible: bool
+    traffic_observed: Literal[True] | None = Field(
+        default=None, description="所选 UTC 窗口中该节点确认有此身份的流量，缺项保留未知。"
+    )
 
 
 class ConsoleNodeDetailOut(HttpResponseModel):
@@ -223,6 +226,9 @@ class ConsoleNodeDetailOut(HttpResponseModel):
     )
     associations_complete: bool
     current_connections: None = None
+    traffic_services: int | None = None
+    traffic_customers: int | None = None
+    traffic_observed_at: datetime | None = None
     coverage: ConsoleNodesCoverage
     sources: list[ConsoleNodeSourceOut]
     local_observed_at: datetime

@@ -26,6 +26,7 @@
   import { isTemporaryServiceReadFailure } from "$lib/webapp/serviceReadFailure";
   import {
     serviceDate,
+    serviceLabel,
     serviceResetState,
     serviceStatusKey,
     serviceDisplayStatus,
@@ -91,6 +92,14 @@
   let detailController: AbortController | undefined;
   let detailTrigger: HTMLElement | null = null;
   const pageSize = 10;
+  function profileName(service: UserService) {
+    return serviceLabel(
+      service,
+      services,
+      total,
+      t("wa_services_profile_title", { name: service.name })
+    );
+  }
 
   $effect(() => {
     const currentTab = install ? "services" : tab;
@@ -359,7 +368,13 @@
         />
         {#if selectedPlan && !loading}
           {#key selectedPlan.id}
-            <ServiceSubscription {api} {t} serviceId={selectedPlan.id} mode="install" />
+            <ServiceSubscription
+              {api}
+              {t}
+              serviceId={selectedPlan.id}
+              profileName={profileName(selectedPlan)}
+              mode="install"
+            />
           {/key}
         {/if}
       {/if}
@@ -381,8 +396,8 @@
                       aria-label={t("wa_services_details")}
                       title={t("wa_services_details")}
                       onclick={(event) => openDetail(service.id, event.currentTarget)}
-                      >{service.name}<ChevronRight size={16} /></button
-                    >{:else}{service.name}{/if}
+                      >{serviceLabel(service, services, total)}<ChevronRight size={16} /></button
+                    >{:else}{serviceLabel(service, services, total)}{/if}
                 </h2>
                 {@render terms(service)}
               </div>
@@ -475,7 +490,7 @@
 <Dialog
   class="service-page-dialog"
   open={Boolean(selectedId)}
-  title={visibleDetail?.name || t("wa_services_details")}
+  title={visibleDetail ? serviceLabel(visibleDetail, services, total) : t("wa_services_details")}
   closeLabel={t("wa_close")}
   focusKey={`${detailLoading}:${detailFailed}`}
   onclose={closeDetail}
@@ -493,6 +508,7 @@
         {api}
         {t}
         serviceId={visibleDetail.id}
+        profileName={profileName(visibleDetail)}
         mode={intent}
       />{/key}
   {:else if visibleDetail && (intent === "details" || !detailLoading)}
@@ -535,7 +551,12 @@
       </dl>
       {#if !detailLoading && !detailFailed}{@render nextStep(service, true)}{/if}
       {#if !detailLoading && !detailFailed && service.status === "active" && !service.sync_pending}
-        {#key service.id}<ServiceSubscription {api} {t} serviceId={service.id} />{/key}
+        {#key service.id}<ServiceSubscription
+            {api}
+            {t}
+            serviceId={service.id}
+            profileName={profileName(service)}
+          />{/key}
       {:else if !detailLoading}<p>
           {t(
             service.status === "pending"

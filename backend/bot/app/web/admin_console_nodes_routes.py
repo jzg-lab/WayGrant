@@ -28,7 +28,7 @@ from bot.app.web.admin_console_nodes_schemas import (
     ConsoleNodeTrafficPreset,
     ConsoleServiceResourcesOut,
 )
-from bot.app.web.admin_console_nodes_traffic import NodeTrafficReader
+from bot.app.web.admin_console_nodes_traffic import NodeTrafficReader, attach_service_activity
 from bot.app.web.context import get_panel_service, get_session_factory, get_settings
 from bot.app.web.request_parsing import parse_body_or_400
 from bot.app.web.route_contracts import (
@@ -262,6 +262,7 @@ async def admin_console_node_route(request: web.Request) -> web.Response:
         local_observed_at=now,
         traffic=traffic,
     )
+    await attach_service_activity(result, get_panel_service(request), rows)
     response = _ok(result.model_dump(mode="json"))
     response.headers["Cache-Control"] = "private, no-store"
     return response

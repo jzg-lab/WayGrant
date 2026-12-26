@@ -341,7 +341,7 @@ class BackupRestoreService:
                     database_sequences_normalized = self._run_post_restore_sequence_normalization()
                     if restore_extension_files:
                         restore_extensions(prepared_extensions)
-                    if prepared_themes is not None:
+                    if restore_extension_files and prepared_themes is not None:
                         restore_themes(
                             prepared_themes, Path(self.settings.WEBAPP_THEMES_DIR).expanduser()
                         )

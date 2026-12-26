@@ -65,6 +65,7 @@
     "Exact-state squad update, chunked at 500 users. 2.8.1 selects UUIDs with uuids and returns affectedRows; 3.x selects numeric userIds and returns 204. An empty target state uses per-user PATCH because 3.0.0 returns A088/500.": "Точное состояние сквадов обновляется пакетами по 500 пользователей. В 2.8.1 UUID передаются в uuids, а ответ содержит affectedRows; в 3.x передаются числовые userIds и возвращается 204. Для пустого целевого состояния используется PATCH каждого пользователя, потому что 3.0.0 возвращает A088/500.",
     "Path identity follows the UUID/numeric-id generation.": "Идентификатор в пути соответствует поколению UUID/числового id.",
     "2.8 payload selects userUuids.": "В теле запроса 2.8 пользователи выбираются через userUuids.",
+    "3.4.5 only. Read one verified identity and retain only a request time.": "Только 3.4.5. Для подтверждённого профиля сохраняется только время запроса подписки.",
     "3.x payload selects numeric userIds.": "В теле запроса 3.x пользователи выбираются по числовым userIds.",
     "404 for a missing entity is idempotent success; route absence is distinct.": "404 для отсутствующей сущности считается идемпотентным успехом; отсутствие самого маршрута обрабатывается отдельно.",
     "GET intentionally carries requestHeaders in a JSON body as required upstream.": "GET намеренно передаёт requestHeaders в JSON-теле, как требует upstream.",

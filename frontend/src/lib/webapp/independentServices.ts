@@ -20,6 +20,18 @@ export function independentServiceScreen(screen: string): string {
     : "home";
 }
 
+export function serviceLabel(
+  service: UserService,
+  services: UserService[],
+  total: number,
+  name = service.name
+) {
+  const duplicate =
+    total > services.length ||
+    services.some((other) => other.id !== service.id && other.name.trim() === service.name.trim());
+  return duplicate ? `#${service.id.slice(-8)} · ${name}` : name;
+}
+
 export function serviceUsage(
   service: Pick<UserService, "used_bytes" | "quota_bytes" | "last_usage_sync_at">
 ) {

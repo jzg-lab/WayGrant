@@ -8,6 +8,8 @@
 
 ## 多服务项目恢复边界
 
+值班前先读[检查与恢复手册](../user-guide/on-call-recovery.md)。工作台从共享备份目录读取最近一次手动或定时任务的状态。最近生成业务库备份只表示曾生成含数据库的归档，另行确认文件留存、完整性和恢复结果。
+
 数据库备份包含独立服务、用量、周期、开通历史、资源绑定与操作记录，但外部 Remnawave、Node 和实际连接状态不包含在本项目 ZIP 中。恢复旧业务库不会撤回已经发生的远端写入，也不能证明公网出口固定独享或连接已停止。
 
 环境记录中的独立 PostgreSQL `.dump` 与本页带 `manifest.json` 的 ZIP 不是同一格式，不能直接当作后台 ZIP 上传。按对应备份的记录选择恢复方式，不凭扩展名互换流程。
@@ -238,6 +240,8 @@ backend 在恢复前验证：
 绑定端口及数据卷／挂载路径，新服务器可能不同。不要在恢复数据库时自动套用旧 Compose，
 它可能用旧镜像启动已经升级结构的数据库。
 
+<a id="offline-restore"></a>
+
 ## 备用方式：通过维护命令恢复数据库
 
 <a id="резервный-вариант-восстановление-бд-командой-обслуживания"></a>
@@ -247,9 +251,10 @@ backend 在恢复前验证：
 没有 Git 检出目录的安装，应将目标发行版的 `scripts/restore-backup.sh` 按相同路径保存到安装目录。
 
 ```bash
-bash scripts/restore-backup.sh minishop-YYYYMMDD-HH-MM.zip
-# 自定义 Compose 配置：
-bash scripts/restore-backup.sh minishop-YYYYMMDD-HH-MM.zip --env-file .env -f docker-compose.yml
+# 先做离线预检。预检退出后保持应用停止。
+bash scripts/restore-backup.sh waygrant-YYYYMMDD-HH-MM.zip --review-only
+# 人工核对无阻断后，使用本次确认编号。自定义 Compose 参数放在最后。
+bash scripts/restore-backup.sh waygrant-YYYYMMDD-HH-MM.zip --approved-review "$review_id" --env-file .env -f docker-compose.yml
 ```
 
 执行顺序：
@@ -260,24 +265,25 @@ bash scripts/restore-backup.sh minishop-YYYYMMDD-HH-MM.zip --env-file .env -f do
 4. 使用 `pg_restore --list` 检查转储，再以 `--single-transaction --exit-on-error --no-owner --no-privileges` 恢复，不使用 `--clean`，也不覆盖当前数据库结构。
 5. 有清单迁移历史时与其核对。拒绝未知迁移，包括未安装插件的迁移；不支持降级。只应用缺少的 Core 和已安装插件迁移。
 6. 检查模型表、列、PostgreSQL 索引和约束，校正 serial 序列。先恢复数据，再创建新表和应用迁移。
-7. 准备归档中的套餐目录；归档缺少时保留当前目录。在同一事务内原子重命名两个数据库，旧库保留为 `minishop_previous_<id>` 并禁止连接，新库取得原连接名称。
-8. 仅在成功后使用配置的镜像启动 backend/worker，并等待健康检查。
+7. 校验两侧数据与面板身份。独立服务环境有后续写入时拒绝覆盖。完全空白的数据库接收独立服务需要受限报告中的 `review_id`，不能仅靠网页输入文件名。在预检与切换之间更改归档、面板或业务数据后，重新预检。迁移至其他面板时，清除账号级来源不能绕过独立服务身份核验。
+8. 预检模式到此结束。实际切换时准备归档中的套餐目录，归档缺少时保留当前目录。在同一事务内原子重命名两个数据库，旧库保留为 `minishop_previous_<id>` 并禁止连接，新库取得原连接名称。主题和扩展文件在切换后恢复。
+9. 成功后使用配置的镜像启动 backend/worker，并等待健康检查。
 
 需要数据库所有者权限和 `CREATEDB`（标准 Compose 用户具备）、访问服务数据库 `postgres`
 的权限，以及容纳两个完整数据库的磁盘空间。外部客户端及独立应用副本也必须停止。
 PgBouncer 和非标准角色／权限需单独检查配置。恢复成功不代表已验证所有第三方插件的数据语义。
 
-出错时服务保持停止。切换前原库不变，失败候选库保留用于诊断。
+维护命令出错时服务保持停止。预检结束、差异阻断或确认编号失效会移除本次临时候选库并保留原库。还原过程异常时可能留下失败候选库，按操作日志核对。
 命令写入 `BACKUP_DIR/restore-<id>.json`，记录数据库名、操作状态和文件路径；旧套餐目录保留在旁边。
 进程异常结束时，应将日志与 `pg_database` 核对，因为日志写入与 PostgreSQL 操作不在同一事务。
 数据库及其对应套餐目录都检查完成前，不要启动应用。
 
-成功切换后如需回退，停止 backend/worker/migrate，保存新库并将其改名为空闲名称，
+成功切换后如需回退，停止 backend/worker/migrate，保存新库并核对切换后的业务与面板写入。存在需保留的增量时先人工对账。确认可回退后将新库改名为空闲名称，
 将日志中的 `previous_database` 改回原名。两个重命名必须从服务数据库 `postgres`
 在同一事务内完成，且不能有活跃连接；为回退后的库允许连接
 （`ALTER DATABASE ... ALLOW_CONNECTIONS true`）。恢复 `previous_tariffs`
 （原本没有套餐目录时则删除），选择与原库对应的镜像，再启动服务。
-只有核验结果后才手动删除旧库和失败候选库，脚本不会删除它们。
+只有核验业务和回退结果后才考虑清理保留库或遗留的候选库。
 
 ## 变量
 

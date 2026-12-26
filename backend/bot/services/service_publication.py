@@ -1,5 +1,6 @@
 """On-demand service scope and subscription check. No traffic samples or remote edits."""
 
+import asyncio
 from collections import defaultdict
 from datetime import UTC, datetime
 from urllib.parse import unquote, urlsplit
@@ -70,16 +71,63 @@ def project_lines(catalog: ConsoleResourceCatalogOut, links: list[str]) -> Subsc
     )
 
 
+async def _request_history(
+    panel: PanelApiService, user_id: int, report: ConsoleServicePublicationOut
+) -> None:
+    # Only a time leaves this method. Empty or truncated logs cannot prove a client never tried.
+    try:
+        async with asyncio.timeout(4):
+            result = await panel._request(
+                "GET",
+                f"/users/{user_id}/subscription-request-history",
+                operation=PanelApiOperation.USER_SUBSCRIPTION_HISTORY,
+                log_full_response=False,
+            )
+    except Exception:
+        return
+    if not result:
+        return
+    if result.get("status_code") in (401, 403):
+        report.request_history = "denied"
+        return
+    body = result.get("response")
+    if result.get("error") or not isinstance(body, dict):
+        return
+    records = body.get("records")
+    if not isinstance(records, list) or not records:
+        return
+    latest = None
+    now = datetime.now(UTC)
+    for row in records:
+        if (
+            not isinstance(row, dict)
+            or type(row.get("userId")) is not int
+            or row["userId"] != user_id
+        ):
+            return
+        stamp = row.get("requestAt")
+        if not isinstance(stamp, str) or not stamp.endswith("Z"):
+            return
+        try:
+            when = datetime.fromisoformat(stamp)
+        except ValueError:
+            return
+        if when.tzinfo is None or when > now:
+            return
+        if latest is None or latest < when:
+            latest = when
+    report.last_request_at = latest
+    report.request_history = "observed"
+
+
 async def _subscription(
-    panel: PanelApiService, remote: dict[str, object], catalog: ConsoleResourceCatalogOut
+    panel: PanelApiService,
+    remote: dict[str, object],
+    catalog: ConsoleResourceCatalogOut,
+    user_id: int,
 ) -> SubscriptionLinesOut:
     unavailable = SubscriptionLinesOut(availability="unavailable")
-    user_id = numeric_panel_user_id(remote.get("uuid"))
-    if catalog.observed_panel_version != "3.4.5" or user_id is None:
-        return SubscriptionLinesOut(availability="unsupported")
-    short_id = remote.get("shortUuid")
-    if not isinstance(short_id, str) or not short_id.strip():
-        return unavailable
+    short_id = remote["shortUuid"]
     try:
         result = await panel._request(
             "GET",
@@ -214,6 +262,11 @@ async def service_publication(
         report.identity = "conflict"
         return report
     report.identity = "confirmed"
+    url = remote.get("subscriptionUrl")
+    if isinstance(url, str) and url.startswith(("https://", "http://")):
+        report.subscription_generated = True
+    elif url == "":
+        report.subscription_generated = False
     report.observed_at = datetime.now(UTC)
     report.observed_group_ids = _scope(remote.get("activeInternalSquads"))
     state = remote.get("status")
@@ -226,5 +279,15 @@ async def service_publication(
     elif state != "ACTIVE" or report.observed_group_ids is None or catalog.coverage != "complete":
         report.subscription.availability = "unavailable"
     else:
-        report.subscription = await _subscription(panel, remote, catalog)
+        user_id = numeric_panel_user_id(remote.get("uuid"))
+        short_id = remote.get("shortUuid")
+        if not isinstance(short_id, str) or not short_id.strip():
+            report.subscription.availability = "unavailable"
+        elif catalog.observed_panel_version == "3.4.5" and user_id is not None:
+            report.subscription, _ = await asyncio.gather(
+                _subscription(panel, remote, catalog, user_id),
+                _request_history(panel, user_id, report),
+            )
+        else:
+            report.subscription.availability = "unsupported"
     return report

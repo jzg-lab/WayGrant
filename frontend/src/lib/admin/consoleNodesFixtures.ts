@@ -102,6 +102,7 @@ export const consoleNodeDetailFixture: ConsoleNodeDetail = {
       status: "active",
       connection_state: "ready",
       currently_eligible: true,
+      traffic_observed: null,
     },
   ],
   service_total: null,
@@ -111,6 +112,9 @@ export const consoleNodeDetailFixture: ConsoleNodeDetail = {
   association_basis: "persisted_service_scope_not_live_connections",
   associations_complete: false,
   current_connections: null,
+  traffic_observed_at: null,
+  traffic_customers: null,
+  traffic_services: null,
   coverage: "partial",
   sources: [
     {

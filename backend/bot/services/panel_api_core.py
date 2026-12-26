@@ -478,6 +478,7 @@ class PanelApiCoreMixin:
                 "/internal-squads",
                 "/keygen",
                 "/subscriptions/by-id",
+                "/bandwidth-stats/nodes/usage",
             )
         )
         sensitive_request = path.startswith("/users") or sensitive_config_request

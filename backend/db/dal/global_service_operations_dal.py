@@ -18,6 +18,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased, load_only
+from sqlalchemy.sql.elements import ColumnElement
 
 from db.models import User
 from db.service_models import (
@@ -58,6 +59,26 @@ class GlobalOperationRow:
     needs_attention: bool
     last_success_at: datetime | None
     has_delivery_order: bool
+
+
+def worker_recovered() -> ColumnElement[bool]:
+    """A later success only closes a worker fault for the same intent and owner."""
+    execution = ServiceOperationExecution
+    later = aliased(ServiceOperationExecution)
+    later_sync = (
+        select(later.id)
+        .where(
+            later.service_id == execution.service_id,
+            later.phase == execution.phase,
+            later.request_owner_id == execution.request_owner_id,
+            later.target_revision == execution.target_revision,
+            later.status == "succeeded",
+            later.completed_at > func.coalesce(execution.attempted_at, execution.created_at),
+        )
+        .correlate(execution)
+        .exists()
+    )
+    return and_(execution.source == "worker", later_sync)
 
 
 def global_operations_statement(
@@ -154,21 +175,6 @@ def global_operations_statement(
             )
 
         else:
-            later = aliased(ServiceOperationExecution)
-            later_sync = (
-                select(later.id)
-                .where(
-                    later.service_id == execution.service_id,
-                    later.phase == execution.phase,
-                    later.request_owner_id == execution.request_owner_id,
-                    later.target_revision == execution.target_revision,
-                    later.status == "succeeded",
-                    later.completed_at
-                    > func.coalesce(execution.attempted_at, execution.created_at),
-                )
-                .correlate(execution)
-                .exists()
-            )
             filtered_query = filtered_query.where(
                 records.c.needs_attention.is_(True),
                 execution.request_owner_id == UserService.user_id,
@@ -187,7 +193,7 @@ def global_operations_statement(
                         .exists(),
                     ),
                 ),
-                ~and_(execution.source == "worker", later_sync),
+                ~worker_recovered(),
             )
             ranked = filtered_query.add_columns(
                 func.row_number()

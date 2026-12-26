@@ -13,6 +13,7 @@ from bot.services.resource_preview_catalog import build_resource_catalog
 from bot.services.resource_preview_panel import read_preview_inventory
 from bot.services.resource_preview_read import stable_resource_preview
 from bot.services.service_publication import project_lines
+from db.dal.admin_console_summary_dal import certificate_checks
 from db.dal.user_services_dal import ServiceConflict
 from tests.unit.test_admin_console_resource_preview import G1, G2, H1, I1, I2, N1, P1, SECRET
 from tests.unit.test_resource_operations import ResourceOperationDatabaseCase
@@ -194,6 +195,16 @@ class ProtocolPublicationTests(ResourceOperationDatabaseCase):
         await run_pending_resource_operation(self.sessions, self.panel)
         record = await self.output(queued.id)
         assert record.target_id and record.observation and record.observation.publication_digest
+        now = datetime.now(UTC)
+        async with self.sessions() as session:
+            assert await certificate_checks(session, now) == []
+            checks = await certificate_checks(session, now + timedelta(days=59))
+            assert len(checks) == 1
+            assert checks[0]["host_id"] == record.target_id and checks[0]["node_id"] == N1
+            assert checks[0]["customers"] == len(record.preview.affected_customer_ids)
+            assert checks[0]["services"] == len(record.preview.affected_service_ids)
+            assert SECRET not in str(checks) and "hk.example.test" not in str(checks)
+            assert await certificate_checks(session, now + timedelta(days=61)) == checks
         host = self.rows("/hosts")[-1]
         change: dict[str, object] = {
             "operation": "host_update",
@@ -215,6 +226,8 @@ class ProtocolPublicationTests(ResourceOperationDatabaseCase):
         withdrawal = await self.submit(change, key="withdraw", recovery_of=queued.id)
         await run_pending_resource_operation(self.sessions, self.panel)
         assert (await self.output(withdrawal.id)).status == "succeeded"
+        async with self.sessions() as session:
+            assert await certificate_checks(session, now + timedelta(days=61)) == []
         assert len(self.rows("/hosts")) == 2 and host["isDisabled"] is True
         assert self.rows("/hosts")[0]["isDisabled"] is False
         assert self.writes.await_args and self.writes.await_args.kwargs["json"] == {

@@ -1,0 +1,231 @@
+diff --git a/src/common/utils/identity-scope.ts b/src/common/utils/identity-scope.ts
+index 7fdda1a..50a611b 100644
+--- a/src/common/utils/identity-scope.ts
++++ b/src/common/utils/identity-scope.ts
+@@ -8,7 +8,7 @@ export const IDENTITY_SCOPE_ERROR = 'Identity cancellation scope is unavailable
+ export interface IdentityScope {
+     readonly apiTag: string;
+     readonly apiSocket: string;
+-    readonly userTags: readonly string[];
++    readonly protocols: ReadonlyMap<string, string>;
+ }
+ 
+ export function createIdentityScope(
+@@ -19,7 +19,7 @@ export function createIdentityScope(
+     if (!socketPath || !Array.isArray(config.inbounds) || config.inbounds.length === 0) {
+         throw new Error(IDENTITY_SCOPE_ERROR);
+     }
+-    const tags = new Set<string>();
++    const protocols = new Map<string, string>();
+     for (const value of config.inbounds as unknown[]) {
+         if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+             throw new Error(IDENTITY_SCOPE_ERROR);
+@@ -29,26 +29,39 @@ export function createIdentityScope(
+             typeof inbound.tag !== 'string' ||
+             !inbound.tag ||
+             inbound.tag === api.tag ||
+-            tags.has(inbound.tag) ||
+-            inbound.protocol !== 'vless'
++            protocols.has(inbound.tag) ||
++            (inbound.protocol !== 'vless' && inbound.protocol !== 'hysteria')
+         ) {
+             throw new Error(IDENTITY_SCOPE_ERROR);
+         }
+-        tags.add(inbound.tag);
++        if (inbound.protocol === 'hysteria') {
++            const settings = inbound.settings as Record<string, unknown> | undefined;
++            const stream = inbound.streamSettings as Record<string, unknown> | undefined;
++            const transport = stream?.hysteriaSettings as Record<string, unknown> | undefined;
++            if (
++                settings?.version !== 2 ||
++                stream?.network !== 'hysteria' ||
++                stream.security !== 'tls' ||
++                transport?.auth
++            ) {
++                throw new Error(IDENTITY_SCOPE_ERROR);
++            }
++        }
++        protocols.set(inbound.tag, inbound.protocol);
+     }
+-    return { apiTag: api.tag, apiSocket: api.listen, userTags: [...tags] };
++    return { apiTag: api.tag, apiSocket: api.listen, protocols };
+ }
+ 
+ export async function listIdentityInbounds(
+     api: Pick<XtlsApi, 'handler'>,
+     scope: IdentityScope | null,
+-): Promise<string[]> {
++): Promise<ReadonlyMap<string, string>> {
+     if (!scope) throw new Error(IDENTITY_SCOPE_ERROR);
+     try {
+         // Runtime settings may contain credentials: inspect, never log or retain the response.
+         const { inbounds } = await api.handler.rawClient.listInbounds({ isOnlyTags: false });
+         const seen = new Set<string>();
+-        const users: string[] = [];
++        const users = new Map<string, string>();
+         let managementVerified = false;
+         for (const inbound of inbounds) {
+             if (!inbound.tag || seen.has(inbound.tag)) throw new Error(IDENTITY_SCOPE_ERROR);
+@@ -70,16 +83,21 @@ export async function listIdentityInbounds(
+                 }
+                 managementVerified = true;
+             } else {
+-                if (inbound.proxySettings?.type !== 'xray.proxy.vless.inbound.Config') {
++                const protocol = scope.protocols.get(inbound.tag) ?? 'vless';
++                const expected =
++                    protocol === 'hysteria'
++                        ? 'xray.proxy.hysteria.ServerConfig'
++                        : 'xray.proxy.vless.inbound.Config';
++                if (inbound.proxySettings?.type !== expected) {
+                     throw new Error(IDENTITY_SCOPE_ERROR);
+                 }
+-                users.push(inbound.tag);
++                users.set(inbound.tag, protocol);
+             }
+         }
+         if (
+             !managementVerified ||
+-            users.length === 0 ||
+-            scope.userTags.some((tag) => !seen.has(tag))
++            users.size === 0 ||
++            [...scope.protocols.keys()].some((tag) => !seen.has(tag))
+         ) {
+             throw new Error(IDENTITY_SCOPE_ERROR);
+         }
+diff --git a/src/modules/handler/handler.service.ts b/src/modules/handler/handler.service.ts
+index d78513b..8615b19 100644
+--- a/src/modules/handler/handler.service.ts
++++ b/src/modules/handler/handler.service.ts
+@@ -46,10 +46,13 @@ export class HandlerService {
+         try {
+             const { data: requestData, hashData } = data;
+             const response: Array<ISdkResponse<AddUserResponseModelFromSdk>> = [];
+-            const inboundTags = await this.internalService.getIdentityInboundTags(this.xtlsApi);
++            const inbounds = await this.internalService.getIdentityInbounds(this.xtlsApi);
++            const inboundTags = [...inbounds.keys()];
+             if (
+                 !requestData.length ||
+-                requestData.some((item) => item.type !== 'vless' || !inboundTags.includes(item.tag))
++                requestData.some(
++                    (item) => !inbounds.has(item.tag) || inbounds.get(item.tag) !== item.type,
++                )
+             ) {
+                 throw new Error(IDENTITY_SCOPE_ERROR);
+             }
+@@ -199,7 +202,8 @@ export class HandlerService {
+             const { username, hashData } = data;
+             const response: Array<ISdkResponse<RemoveUserResponseModelFromSdk>> = [];
+ 
+-            const inboundTags = await this.internalService.getIdentityInboundTags(this.xtlsApi);
++            const inbounds = await this.internalService.getIdentityInbounds(this.xtlsApi);
++            const inboundTags = [...inbounds.keys()];
+ 
+             for (const tag of inboundTags) {
+                 this.logger.debug(`Removing user: ${username} from tag: ${tag}`);
+@@ -240,12 +244,13 @@ export class HandlerService {
+         try {
+             const { affectedInboundTags, users } = data;
+ 
+-            const inboundTags = await this.internalService.getIdentityInboundTags(this.xtlsApi);
++            const inbounds = await this.internalService.getIdentityInbounds(this.xtlsApi);
++            const inboundTags = [...inbounds.keys()];
+             if (
+-                affectedInboundTags.some((tag) => !inboundTags.includes(tag)) ||
++                affectedInboundTags.some((tag) => !inbounds.has(tag)) ||
+                 users.some((user) =>
+                     user.inboundData.some(
+-                        (item) => item.type !== 'vless' || !inboundTags.includes(item.tag),
++                        (item) => !inbounds.has(item.tag) || inbounds.get(item.tag) !== item.type,
+                     ),
+                 )
+             ) {
+@@ -377,7 +382,8 @@ export class HandlerService {
+     ): Promise<TResult<RemoveUserResponseModel>> {
+         const tm = performance.now();
+         try {
+-            const inboundTags = await this.internalService.getIdentityInboundTags(this.xtlsApi);
++            const inbounds = await this.internalService.getIdentityInbounds(this.xtlsApi);
++            const inboundTags = [...inbounds.keys()];
+ 
+             this.logger.log(
+                 `Removing ${data.users.length} users from inbounds: ${Array.from(inboundTags).join(', ')}`,
+diff --git a/src/modules/internal/internal.service.ts b/src/modules/internal/internal.service.ts
+index 58b1682..bcc140f 100644
+--- a/src/modules/internal/internal.service.ts
++++ b/src/modules/internal/internal.service.ts
+@@ -84,7 +84,9 @@ export class InternalService {
+         this.identityScope = scope;
+     }
+ 
+-    public async getIdentityInboundTags(api: Pick<XtlsApi, 'handler'>): Promise<string[]> {
++    public async getIdentityInbounds(
++        api: Pick<XtlsApi, 'handler'>,
++    ): Promise<ReadonlyMap<string, string>> {
+         try {
+             return await listIdentityInbounds(api, this.identityScope);
+         } catch (error) {
+diff --git a/test/identity-scope.test.cjs b/test/identity-scope.test.cjs
+index 12dd250..a4492e9 100644
+--- a/test/identity-scope.test.cjs
++++ b/test/identity-scope.test.cjs
+@@ -440,3 +440,60 @@ test('failed stop does not report success or leave identity readiness enabled',
+     assert.equal((await x.service.stopXray({})).response.isStopped, false);
+     expectHttpFailure(await f.service.removeUser(removal));
+ });
++
++function mixedConfig() {
++    const source = config();
++    source.inbounds[1] = {
++        tag: 'inbound-b',
++        protocol: 'hysteria',
++        settings: { version: 2 },
++        streamSettings: { network: 'hysteria', security: 'tls' },
++    };
++    return source;
++}
++
++test('mixed cancellation requires TLS HY2, matching live types and scoped add requests', async () => {
++    const f = await fixture();
++    const scope = createIdentityScope(mixedConfig(), SOCKET);
++    await assert.rejects(f.internal.confirmIdentityScope(scope, f.api));
++    f.state.inbounds[2] = runtimeInbound('inbound-b', 'xray.proxy.hysteria.ServerConfig');
++    await f.internal.confirmIdentityScope(scope, f.api);
++    const change = addition();
++    change.data[0].tag = 'inbound-b';
++    expectHttpFailure(await f.service.addUser(change));
++    assert.equal(f.calls.legacy.length, 0);
++    const bulk = bulkAddition();
++    bulk.users[0].inboundData[0].type = 'hysteria';
++    expectHttpFailure(await f.service.addUsers(bulk));
++    assert.equal(f.calls.legacy.length, 0);
++    f.api.handler.addHysteriaUser = f.api.handler.addVlessUser;
++    change.data[0].type = 'hysteria';
++    change.data[0].password = 'test-credential';
++    assert.equal((await f.service.addUser(change)).response.success, true);
++    assert.equal(f.calls.added[0].tag, 'inbound-b');
++    assert.equal((await f.service.removeUser(removal)).response.success, true);
++    assert.deepEqual(f.calls.precise, [
++        ['inbound-a', 'target'],
++        ['inbound-b', 'target'],
++    ]);
++    f.state.inbounds[2] = runtimeInbound('inbound-b');
++    expectHttpFailure(await f.service.removeUser(removal));
++    assert.equal(f.calls.precise.length, 2);
++});
++test('shared credentials, other versions, or missing TLS cannot enter mixed scope', () => {
++    for (const bad of [
++        { settings: { version: 1 } },
++        { streamSettings: { network: 'hysteria', security: 'none' } },
++        {
++            streamSettings: {
++                network: 'hysteria',
++                security: 'tls',
++                hysteriaSettings: { auth: 'shared' },
++            },
++        },
++    ]) {
++        const source = mixedConfig();
++        Object.assign(source.inbounds[1], bad);
++        assert.throws(() => createIdentityScope(source, SOCKET), /scope is unavailable/);
++    }
++});

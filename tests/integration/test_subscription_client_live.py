@@ -33,16 +33,11 @@ class NativeSubscriptionScenario(OnboardingScenario):
     async def subscriptions(self, nodes: tuple[ExitNode, ExitNode]) -> list[dict[str, object]]:
         rows: list[dict[str, object]] = []
         for index, (node, owner) in enumerate(zip(nodes, (1, 3), strict=True)):
-            remote = await self.remote(index)
-            response = await self.http(
-                "GET", f"/api/services/{self.services[index]}/subscription", actor=owner
-            )
-            url = string(json_object(response["subscription"])["subscription_url"])
-            checked(url == remote.get("subscriptionUrl"), "native_original_url_rewritten")
+            url, identity = await self.subscription_target(index, node, owner)
             rows.append(
                 {
                     "url": url,
-                    "identity": string(remote["vlessUuid"]),
+                    "identity": identity,
                     "host": node.prefix + "-node",
                     "node_ip": await node.internal_ip(),
                     "origin_ip": self.root.origin_ip,
@@ -255,6 +250,33 @@ class NativeSubscriptionScenario(OnboardingScenario):
             for op, size in (("P", 0), ("U", 4096), ("D", 8192)):
                 await self.transfer_native(native, index, totals, op, size)
         await self.checkpoint(nodes, totals)
+        publication = await self.http(
+            "GET", f"/api/admin/console/services/{self.services[0]}/publication"
+        )
+        history = publication["request_history"]
+        checked(history in ("unknown", "observed", "denied"), "invalid_request_history")
+        checked(bool(publication["last_request_at"]) == (history == "observed"), "history_time")
+        checked(publication["data_plane_verified"] is False, "inferred_data_plane")
+        checked(
+            not any(
+                field in str(publication)
+                for field in ("userAgent", "requestIp", "shortUuid", "subscriptionUrl", "vless://")
+            ),
+            "request_history_leak",
+        )
+        activity = await self.http("GET", f"/api/admin/console/nodes/{self.root.node_id}")
+        checked(activity["current_connections"] is None, "inferred_node_connections")
+        self.report(
+            "client_observations",
+            {
+                "history": history,
+                "associations": activity["coverage"],
+                "scope_total": activity["service_total"],
+                "observed_activity": bool(activity["traffic_observed_at"]),
+                "matching_services": activity["traffic_services"],
+                "matching_customers": activity["traffic_customers"],
+            },
+        )
         await self.permissions(self.root)
         await self.published_change(native, nodes, originals, totals)
         await self.revoked_then_restored(native, nodes, originals, totals)

@@ -146,6 +146,10 @@ export function createConsoleServiceOperationsDemo() {
         expires_at: service.expires_at,
         observed_at: now,
         catalog: consoleResourceCatalogFixture(),
+        subscription_generated: null,
+        request_history: "unknown",
+        last_request_at: null,
+        operation: null,
         subscription: {
           availability: "not_checked",
           observed_at: null,

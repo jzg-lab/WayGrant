@@ -10,6 +10,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
+from bot.services.backup_status import STATUS_FILE, read_backup_status
 from bot.services.backup_worker import BACKUP_FILENAME_PREFIX, BackupWorker
 from bot.services.settings_override_service import refresh_overrides_from_db
 from config.settings import Settings
@@ -404,6 +405,52 @@ def test_manual_backup_survives_telegram_failure_but_scheduled_backup_reports_it
     )
     assert result.archive_path.is_file()
     assert any("Telegram" in warning for warning in result.warnings)
+    status = read_backup_status(settings.BACKUP_DIR)
+    assert (
+        status and status.state == "delivery_failed" and status.last_dump_at == result.completed_at
+    )
     with pytest.raises(RuntimeError, match="Telegram unavailable"):
         asyncio.run(worker.create_and_send_backup())
     assert len(list(Path(settings.BACKUP_DIR).glob("waygrant-*.zip"))) == 1
+
+    status = read_backup_status(settings.BACKUP_DIR)
+    assert status and status.state == "delivery_failed" and status.last_dump_at
+    assert "Telegram" not in (Path(settings.BACKUP_DIR) / STATUS_FILE).read_text()
+
+
+def test_backup_status_retains_last_dump_and_rejects_untrusted_details(tmp_path):
+    settings = _settings(tmp_path, tmp_path / "compose", BACKUP_COMPOSE_ENABLED=False)
+    worker = _FakePgDumpBackupWorker(settings, _FakeBot())
+    folder = settings.BACKUP_DIR
+    status_file = Path(folder) / STATUS_FILE
+    assert read_backup_status(folder) is None
+    result = asyncio.run(worker.create_and_send_backup())
+    status = read_backup_status(folder)
+    assert status and status.state == "created" and status.last_dump_at == result.completed_at
+
+    async def interrupted(*, backup_type):
+        status = read_backup_status(folder)
+        assert status and status.state == "started" and status.last_dump_at == result.completed_at
+        raise asyncio.CancelledError()
+
+    worker.create_backup = interrupted
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(worker.create_and_send_backup())
+    worker.create_backup = AsyncMock(side_effect=RuntimeError("private path"))
+    with pytest.raises(RuntimeError, match="private path"):
+        asyncio.run(worker.create_and_send_backup())
+    status = read_backup_status(folder)
+    assert status and status.state == "failed" and status.last_dump_at == result.completed_at
+    assert set(json.loads(status_file.read_text())) == {"state", "attempted_at", "last_dump_at"}
+    assert "private path" not in status_file.read_text()
+
+    for data in (
+        "{",
+        "x" * 2049,
+        json.dumps({**status.model_dump(mode="json"), "path": "private"}),
+        status.model_copy(
+            update={"attempted_at": datetime.max.replace(tzinfo=UTC)}
+        ).model_dump_json(),
+    ):
+        status_file.write_text(data)
+        assert read_backup_status(folder) is None
