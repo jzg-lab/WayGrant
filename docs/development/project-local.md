@@ -95,7 +95,7 @@ npm run project:down
 
 ## 仓库与集成边界
 
-- `origin`：`https://github.com/jzg-lab/my_vpn_obj.git`。旧地址 `https://github.com/jzg-lab/WayGrant.git` 仍可重定向。
+- `origin`：`git@github.com:jzg-lab/WayGrant.git`，网页入口 [jzg-lab/WayGrant](https://github.com/jzg-lab/WayGrant)。
 - `upstream`：`https://gitlab.com/3252a8/remnawave-minishop.git`；不自动合并更新。[上游兼容参考](../upstream/index.md)保留旧功能和协议资料，不是本项目部署入口。
 - `frontend/`、`backend/`、`tests/`、`deploy/` 复用上游目录和接口契约；数据库迁移只追加，不改旧迁移。
 - `package.json` 的 `project:*` 固定组合 `docker-compose-dev.yml`、`docker-compose.remnawave-dev.yml`、`docker-compose.project-dev.yml`，并指定项目名及配置文件。项目 overlay 隔离镜像、容器、网络和卷名。
@@ -128,16 +128,22 @@ npm run project:down
 | SSH | `ssh vpn-prod`，`root`，端口 `22` |
 | 本机连接配置 | `~/.ssh/config` 中的 `Host vpn-prod` |
 | 本机专用私钥 | `~/.ssh/my_vps_obj_prod_ed25519`，权限 `0600`；公钥已加入服务器 `authorized_keys` |
-| 网站 Compose 目录 | `/opt/remnawave-minishop`；使用 `docker-compose.yml` 与 `docker-compose.override.yml` |
-| 线上配置与应用文件 | `/opt/remnawave-minishop/.env`、`/opt/remnawave-minishop/data` |
-| 本次源码与构建材料 | 当前 `/opt/my-vps-obj/releases/81bdfe4c-sync-20261220`；旧发布目录保留 |
-| 当前部署摘要 | `/opt/my-vps-obj/last-deployment.json` |
-| 切换前备份 | 当前 `/opt/my-vps-obj/backups/pre-81bdfe4c-sync-20261220`；旧备份保留 |
+| 网站 Compose 目录 | `/opt/waygrant/app`，使用 `docker-compose.yml` 与 `docker-compose.override.yml` |
+| 线上配置与应用文件 | `/opt/waygrant/app/.env`、`/opt/waygrant/app/data` |
+| 本次源码与构建材料 | `/opt/waygrant/releases/3c8b6a93-rename-20261226`，旧发布目录保留 |
+| 当前部署摘要 | `/opt/waygrant/last-deployment.json` |
+| 切换前备份 | `/opt/waygrant/backups/pre-3c8b6a93-rename-20261226`，旧备份保留 |
 | 面板 / HTTPS / Node 目录 | `/opt/remnawave`、`/opt/remnawave-edge`、`/opt/remnawave-node` |
 
 SSH 公钥认证原本关闭，本轮已启用并通过不复用旧连接的密钥登录验证；保留原密码登录方式。密码不存入本文、Git 或服务器资料。换电脑时需另行配置密钥，不能假设本机别名自动同步。
 
-### 当前发布（2026-12-20，北京时间）
+### 当前发布（2026-12-26，北京时间）
+
+WayGrant 业务项目使用 `waygrant`，三个应用镜像为 `waygrant/{backend,worker,frontend}:3c8b6a93-rename-20261226`，migrate 引用同版 backend。基于上一版固定镜像叠加提交 `3c8b6a93004275884b978a0b137791df96d5460e` 的变动及正式构建的网页资源，迁移仍为 `0129_service_deletion`。面板、Node 和 Caddy 独立维护。保留 Yourouter 订阅标题与共用网络的 `minishop-backend` 回调别名，当前别名另有 `waygrant-backend`。
+
+当前数据在 `waygrant-db-data`、`waygrant-redis-data` 及应用目录的 `data/`。旧卷仅为切换前快照，不能直接启动旧栈覆盖或分流新写入。更名前的发布资料在 `/opt/my-vps-obj`。验证范围见[实施计划第 14 节](../implementation-plan.md#14-统一管理台执行追踪2026-10-24)。
+
+### 上次发布（2026-12-20，北京时间）
 
 前端、后端和 worker 运行 `81bdfe4c-sync-20261220`，源码为 `81bdfe4c68c83829d29339840ae09e1a8592a695`。以 `96df11c9-delete-20261220` 为基底，后端与 worker 更新过期服务的额度同步逻辑，网页资源沿用上一版。迁移保持 `0129_service_deletion`。备份 `/opt/my-vps-obj/backups/pre-81bdfe4c-sync-20261220` 包含测试服务清理后的业务库、应用及配置。切换及验证记录见[实施计划第 14 节](../implementation-plan.md#14-统一管理台执行追踪2026-10-24)。
 
@@ -260,7 +266,7 @@ header @namedProfile >Profile-Title "base64:{query.yrtitle}"
 
 ```sh
 ssh vpn-prod
-cd /opt/remnawave-minishop
+cd /opt/waygrant/app
 docker compose ps
 docker compose config --quiet
 curl -fsS http://127.0.0.1:8080/healthz
@@ -271,6 +277,12 @@ docker compose logs --since 10m --tail 100 backend worker
 后续更新仍在当前 Compose 项目内替换 backend、worker、frontend 与 migrate 的镜像，保留数据卷、绑定目录和网络。先构建并验证明确提交的自有镜像，再停止 backend/worker、备份、应用追加迁移并启动。不要把原上游镜像更新当作二开版更新，也不要把本机 `.env.project-dev` 或 QA 数据复制到公网。
 
 ### 备份与回退
+
+切换前备份目录中，`frozen.dump`、`frozen.tar.gz` 是停止写入后的业务库、应用数据及配置。另存有切换前在线备份、文件校验清单、迁移清单、Compose 配置与核对结果。备份含私密信息，仅留服务器私有目录。
+
+回退前先停止业务写入，另行备份当前数据库、Redis 和应用文件，核对新写入、服务身份及面板状态。旧程序不识别新建的 `waygrant:service:` 标记，不能直接回退镜像。恢复至旧快照会丢失切换后写入，须先确认恢复范围和增量处理方案。没有对外部面板数据库做备份或恢复。
+
+### 历史备份与回退（2026-10-23）
 
 本次切换前保存了完整应用目录归档 `application-files.tar.gz`、停止 backend/worker 后的 `postgres.dump`、原 Compose 展开记录、文件哈希清单、迁移及启动日志。PostgreSQL 归档已用 `pg_restore --list` 校验可读取。归档含配置与凭据，仅留服务器私有备份目录，不提交 Git。
 
