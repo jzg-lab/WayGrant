@@ -130,18 +130,24 @@ npm run project:down
 | 本机专用私钥 | `~/.ssh/my_vps_obj_prod_ed25519`，权限 `0600`；公钥已加入服务器 `authorized_keys` |
 | 网站 Compose 目录 | `/opt/waygrant/app`，使用 `docker-compose.yml` 与 `docker-compose.override.yml` |
 | 线上配置与应用文件 | `/opt/waygrant/app/.env`、`/opt/waygrant/app/data` |
-| 本次源码与构建材料 | `/opt/waygrant/releases/3c8b6a93-rename-20261226`，旧发布目录保留 |
+| 本次源码与构建材料 | `/opt/waygrant/releases/925c4a53-ui-20261227`，旧发布目录保留 |
 | 当前部署摘要 | `/opt/waygrant/last-deployment.json` |
-| 切换前备份 | `/opt/waygrant/backups/pre-3c8b6a93-rename-20261226`，旧备份保留 |
+| 切换前备份 | `/opt/waygrant/backups/pre-925c4a53-ui-20261227`，旧备份保留 |
 | 面板 / HTTPS / Node 目录 | `/opt/remnawave`、`/opt/remnawave-edge`、`/opt/remnawave-node` |
 
 SSH 公钥认证原本关闭，本轮已启用并通过不复用旧连接的密钥登录验证；保留原密码登录方式。密码不存入本文、Git 或服务器资料。换电脑时需另行配置密钥，不能假设本机别名自动同步。
 
-### 当前发布（2026-12-26，北京时间）
+### 当前发布（2026-12-27，北京时间）
+
+网站项目 `waygrant` 的前端、后端和 worker 使用 `waygrant/{frontend,backend,worker}:925c4a53-ui-20261227`，migrate 引用同版 backend。应用源码对应 [`925c4a53`](https://github.com/jzg-lab/WayGrant/commit/925c4a538655ddba260fb0c1eb8f565b1aed5ae1)，基于 `3c8b6a93-rename-20261226` 固定镜像更新业务文件和正式构建的网页资源。数据库仍为 `0129_service_deletion`。Remnawave、Node 与 Caddy 独立维护，保留 Yourouter 订阅标题以及 `minishop-backend`、`waygrant-backend` 回调别名。
+
+当前数据在 `waygrant-db-data`、`waygrant-redis-data` 及应用目录的 `data/`。切换前备份包含业务库、应用数据、环境文件、两份 Compose 文件和上版部署记录。备份留在服务器私有目录，按 `SHA256SUMS` 核对。恢复前先核对切换后的新增业务数据。验证范围见[实施计划第 14 节](../implementation-plan.md#14-统一管理台执行追踪2026-10-24)。
+
+### 上次发布（2026-12-26，北京时间，WayGrant 更名）
 
 WayGrant 业务项目使用 `waygrant`，三个应用镜像为 `waygrant/{backend,worker,frontend}:3c8b6a93-rename-20261226`，migrate 引用同版 backend。基于上一版固定镜像叠加提交 `3c8b6a93004275884b978a0b137791df96d5460e` 的变动及正式构建的网页资源，迁移仍为 `0129_service_deletion`。面板、Node 和 Caddy 独立维护。保留 Yourouter 订阅标题与共用网络的 `minishop-backend` 回调别名，当前别名另有 `waygrant-backend`。
 
-当前数据在 `waygrant-db-data`、`waygrant-redis-data` 及应用目录的 `data/`。旧卷仅为切换前快照，不能直接启动旧栈覆盖或分流新写入。更名前的发布资料在 `/opt/my-vps-obj`。验证范围见[实施计划第 14 节](../implementation-plan.md#14-统一管理台执行追踪2026-10-24)。
+更名前的备份在 `/opt/waygrant/backups/pre-3c8b6a93-rename-20261226`，原发布资料在 `/opt/my-vps-obj`。旧卷仅为更名前快照，不能直接启动旧栈覆盖或分流新写入。
 
 ### 上次发布（2026-12-20，北京时间）
 
