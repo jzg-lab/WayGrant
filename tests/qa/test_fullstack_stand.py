@@ -1,8 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-import hashlib
-import hmac
 import json
 import os
 import time
@@ -11,10 +9,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from http.cookies import SimpleCookie
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
-
-if TYPE_CHECKING:
-    from asyncpg import Record
+from typing import Any
 
 import httpx
 import pytest
@@ -39,7 +34,6 @@ DB_DSN = os.getenv(
     "QA_DB_DSN",
     "postgresql://remnawave_minishop:remnawave_minishop@127.0.0.1:6768/remnawave_minishop",
 )
-QA_PAYMENT_SECRET = os.getenv("QA_PAYMENT_SECRET", "dev_qa_payment_secret_change_me")
 
 
 @dataclass(frozen=True)
@@ -127,99 +121,20 @@ def login_email(client: httpx.Client, email: str) -> WebAuthSession:
     )
 
 
-def _signed_json(payload: dict[str, Any]) -> tuple[bytes, str]:
-    body = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
-    signature = hmac.new(
-        QA_PAYMENT_SECRET.encode("utf-8"),
-        body,
-        hashlib.sha256,
-    ).hexdigest()
-    return body, signature
-
-
-async def _fetch_payment_amount_and_currency(payment_id: int) -> Record:
+async def _assert_no_entitlements(user_id: int) -> None:
     connection = await asyncpg.connect(DB_DSN)
     try:
-        payment = await connection.fetchrow(
+        assert await connection.fetchval(
             """
-            select amount, currency
-            from payments
-            where payment_id = $1
-            """,
-            payment_id,
-        )
-        assert payment is not None
-        return payment
-    finally:
-        await connection.close()
-
-
-async def _fetch_gift_for_payment(payment_id: int) -> Record | None:
-    connection = await asyncpg.connect(DB_DSN)
-    try:
-        return await connection.fetchrow(
-            "select payment_id, purchaser_id, status from subscription_gifts where payment_id = $1",
-            payment_id,
-        )
-    finally:
-        await connection.close()
-
-
-async def _fetch_payment_and_latest_subscription(
-    payment_id: int,
-    user_id: int,
-) -> tuple[Record | None, Record | None]:
-    connection = await asyncpg.connect(DB_DSN)
-    try:
-        payment = await connection.fetchrow(
-            """
-            select payment_id, user_id, provider, provider_payment_id, status, amount, currency
-            from payments
-            where payment_id = $1
-            """,
-            payment_id,
-        )
-        subscription = await connection.fetchrow(
-            """
-            select subscription_id, user_id, provider, duration_months, is_active, tariff_key,
-                   panel_user_uuid, end_date
-            from subscriptions
-            where user_id = $1
-            order by end_date desc nulls last, subscription_id desc
-            limit 1
+            SELECT panel_user_uuid IS NULL
+               AND NOT EXISTS (SELECT FROM subscriptions WHERE user_id = $1)
+               AND NOT EXISTS (SELECT FROM payments WHERE user_id = $1)
+               AND NOT EXISTS (SELECT FROM subscription_gifts WHERE purchaser_id = $1)
+               AND NOT EXISTS (SELECT FROM user_services WHERE user_id = $1)
+            FROM users WHERE user_id = $1
             """,
             user_id,
         )
-        assert payment is not None
-        assert subscription is not None
-        return payment, subscription
-    finally:
-        await connection.close()
-
-
-async def _fetch_user_and_latest_subscription(
-    user_id: int,
-) -> tuple[Record, Record]:
-    connection = await asyncpg.connect(DB_DSN)
-    try:
-        user = await connection.fetchrow(
-            "select user_id, panel_user_uuid from users where user_id = $1",
-            user_id,
-        )
-        subscription = await connection.fetchrow(
-            """
-            select subscription_id, user_id, provider, duration_months, is_active, tariff_key,
-                   panel_user_uuid, end_date
-            from subscriptions
-            where user_id = $1
-            order by end_date desc nulls last, subscription_id desc
-            limit 1
-            """,
-            user_id,
-        )
-        assert user is not None
-        assert subscription is not None
-        return user, subscription
     finally:
         await connection.close()
 
@@ -252,107 +167,29 @@ def test_email_auth_session_and_csrf(client: httpx.Client) -> None:
     assert language["language"] == "en"
 
 
-def test_trial_activation_creates_missing_panel_user(client: httpx.Client) -> None:
-    session = login_email(client, f"qa-trial-{uuid.uuid4().hex}@example.com")
-
-    activation = _ok(client.post("/api/trial/activate", headers=session.headers()))
-
-    assert activation["activated"] is True
-    assert activation["days"] > 0
-    user, subscription = asyncio.run(_fetch_user_and_latest_subscription(session.user_id))
-    assert user["panel_user_uuid"]
-    assert subscription["panel_user_uuid"] == user["panel_user_uuid"]
-    assert subscription["provider"] == "trial"
-    assert subscription["is_active"] is True
-
-
-def test_qa_payment_webhook_activates_subscription(client: httpx.Client) -> None:
-    session = login_email(client, f"qa-paid-{uuid.uuid4().hex}@example.com")
-
-    payment_data = _ok(
-        client.post(
-            "/api/payments",
-            headers=session.headers(),
-            json={
-                "method": "qa",
-                "months": 1,
-                "tariff_key": "standard",
-                "sale_mode": "subscription",
-            },
-        )
+@pytest.mark.parametrize("action", ["trial", "subscription", "gift"])
+def test_retired_business_cannot_create_entitlements(client: httpx.Client, action: str) -> None:
+    session = login_email(client, f"qa-{action}-{uuid.uuid4().hex}@example.com")
+    path = "/api/trial/activate" if action == "trial" else "/api/payments"
+    body = {
+        "method": "qa",
+        "months": 1,
+        "tariff_key": "standard",
+        "sale_mode": "subscription",
+        "gift": action == "gift",
+    }
+    response = client.post(
+        path, headers=session.headers(), json=None if action == "trial" else body
     )
-    payment_id = int(payment_data["payment_id"])
-    assert payment_data["payment_url"]
-    payment_record = asyncio.run(_fetch_payment_amount_and_currency(payment_id))
-
-    body, signature = _signed_json(
-        {
-            "payment_id": payment_id,
-            "provider_payment_id": f"qa:{payment_id}:webhook",
-            "status": "succeeded",
-            "amount": float(payment_record["amount"]),
-            "currency": str(payment_record["currency"]),
-        }
-    )
-    webhook_data = _ok(
-        httpx.post(
-            f"{WEBHOOK_BASE_URL}/webhook/qa-payment",
-            content=body,
-            headers={
-                "Content-Type": "application/json",
-                "X-QA-Payment-Signature": signature,
-            },
-        )
-    )
-    assert webhook_data["status"] == "succeeded"
-
-    status = _ok(client.get(f"/api/payments/{payment_id}", headers=session.headers()))
-    assert status["paid"] is True
-    assert status["status"] == "succeeded"
-
-    payment, subscription = asyncio.run(
-        _fetch_payment_and_latest_subscription(payment_id, session.user_id)
-    )
-    assert payment is not None
-    assert subscription is not None
-    assert payment["provider"] == "qa"
-    assert payment["status"] == "succeeded"
-    assert subscription["provider"] == "qa"
-    assert subscription["duration_months"] == 1
-    assert subscription["is_active"] is True
-    assert subscription["panel_user_uuid"]
+    assert response.status_code == 410
+    assert response.json() == {"ok": False, "error": "legacy_business_retired"}
+    asyncio.run(_assert_no_entitlements(session.user_id))
 
 
-def test_qa_payment_endpoint_issues_gift_once(client: httpx.Client) -> None:
-    session = login_email(client, f"qa-gift-{uuid.uuid4().hex}@example.com")
-    payment_data = _ok(
-        client.post(
-            "/api/payments",
-            headers=session.headers(),
-            json={
-                "method": "qa",
-                "months": 1,
-                "tariff_key": "standard",
-                "sale_mode": "subscription",
-                "gift": True,
-            },
-        )
-    )
-    payment_id = int(payment_data["payment_id"])
-
-    completed = _ok(
-        client.post(f"/api/payments/{payment_id}/qa/complete", headers=session.headers())
-    )
-    duplicate = _ok(
-        client.post(f"/api/payments/{payment_id}/qa/complete", headers=session.headers())
-    )
-
-    assert completed["status"] == "succeeded"
-    assert duplicate["duplicate"] is True
-    gift = asyncio.run(_fetch_gift_for_payment(payment_id))
-    assert gift is not None
-    assert gift["purchaser_id"] == session.user_id
-    assert gift["status"] == "ready"
+def test_retired_payment_webhook_does_not_accept_callbacks() -> None:
+    response = httpx.post(f"{WEBHOOK_BASE_URL}/webhook/qa-payment", json={})
+    assert response.status_code == 410
+    assert response.json() == {"ok": False, "error": "legacy_business_retired"}
 
 
 def test_admin_settings_save_roundtrip(client: httpx.Client) -> None:

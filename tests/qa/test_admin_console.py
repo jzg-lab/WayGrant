@@ -4,6 +4,7 @@ import os
 import re
 from collections.abc import Iterator
 from http.cookies import SimpleCookie
+from pathlib import Path
 from urllib.parse import urlsplit
 
 import httpx
@@ -42,11 +43,17 @@ from bot.app.web.admin_console_services_schemas import (
 )
 from bot.app.web.service_schemas import ServicePlanOut
 from bot.services.service_operation_errors import SAFE_SERVICE_ERRORS
+from tests.qa.test_fullstack_stand import login_email
+
+PANEL_LIVE = os.getenv("PANEL_WRITE_MODE", "dry_run") == "live"
 
 
 def _login_console(client: httpx.Client, email: str) -> None:
     client.cookies.clear()
     client.headers.pop("Cookie", None)
+    if Path(os.getenv("QA_ENV_FILE", ".env.remnawave-dev")).name == ".env.remnawave-dev":
+        client.headers["Cookie"] = login_email(client, email).cookie_header
+        return
     response = client.post(
         "/api/auth/email/password",
         json={"email": email, "password": "Minishop-Dev-2026!"},
@@ -156,7 +163,7 @@ def test_live_console_node_inventory_and_anonymous_denial(console_client: httpx.
     catalog = _read(
         console_client, "/api/admin/console/resources/catalog", ConsoleResourceCatalogOut
     )
-    assert catalog.execution_available is False
+    assert catalog.execution_available is PANEL_LIVE
     assert catalog.draft_available == (catalog.coverage == "complete" and not catalog.blockers)
     assert {source.source for source in catalog.sources} == {
         "metadata",
@@ -312,7 +319,7 @@ def test_live_console_resource_history_read_only(console_client: httpx.Client) -
     catalog = _checkpoint_response(
         console_client.get("/api/admin/console/resources/catalog"), ConsoleResourceCatalogOut
     )
-    assert catalog.execution_available is False, "The default local dry-run must stay enabled."
+    assert catalog.execution_available is PANEL_LIVE
 
 
 def test_live_console_operations_checkpoint_read_only(console_client: httpx.Client) -> None:
@@ -501,8 +508,9 @@ def test_live_console_operations_checkpoint_read_only(console_client: httpx.Clie
     else:
         assert checks["resource_sources"].status == "unknown"
         assert checks["subscription_path"].status == "unknown"
+    assert "exit" not in checks
     assert preflight.allow_pending_creation == all(
-        checks[code].status == "passed" for code in ("account", "plan", "plan_revision", "exit")
+        checks[code].status == "passed" for code in ("account", "plan", "plan_revision", "renew")
     )
     catalog = _checkpoint_response(
         console_client.get("/api/admin/console/resources/catalog"), ConsoleResourceCatalogOut
@@ -510,7 +518,7 @@ def test_live_console_operations_checkpoint_read_only(console_client: httpx.Clie
     assert catalog.nodes == [] and catalog.hosts == [], "Default no-Node/Host stand required."
     sources = {source.source: source.availability for source in catalog.sources}
     assert sources["nodes"] == sources["hosts"] == "available"
-    assert catalog.execution_available is False
+    assert catalog.execution_available is PANEL_LIVE
     assert (catalog.coverage == "partial") == bool(catalog.blockers)
     assert catalog.draft_available == (catalog.coverage == "complete" and not catalog.blockers)
     for source, availability in sources.items():

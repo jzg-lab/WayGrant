@@ -382,3 +382,39 @@ ON CONFLICT (provider, provider_payment_id) DO UPDATE SET
     promo_conflict_override = EXCLUDED.promo_conflict_override,
     promo_usage_restored = EXCLUDED.promo_usage_restored,
     updated_at = now();
+
+-- Historical manual activation for the read-only console checks. No panel identity or worker job.
+INSERT INTO service_plans (id, revision, terms, enabled, created_at, updated_at, updated_by)
+VALUES (
+    'ac000000000000000000000000000001', 1,
+    '{"name":"Local QA shared","resource_type":"shared","traffic_rule":"total",
+      "quota_bytes":1073741824,"validity_days":90,"price":"12.30","currency":"CNY",
+      "squad_uuids":["db786ee8-816b-4760-80aa-1fc7a3669ff2"]}',
+    true, now(), now(), 910000001
+) ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO user_services (
+    id, user_id, plan_id, plan_revision, revision, quota_revision, terms,
+    quota_bytes, used_bytes, starts_at, expires_at, desired_status, created_at
+)
+SELECT 'ac000000000000000000000000000002', 910000002, id, revision, 1, 0, terms,
+       1073741824, 0, now(), now() + interval '90 days', 'active', now()
+FROM service_plans WHERE id = 'ac000000000000000000000000000001'
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO service_connections (service_id, username, state, sync_pending)
+SELECT id, 'svc_' || id, 'pending', false
+FROM user_services WHERE id = 'ac000000000000000000000000000002'
+ON CONFLICT (service_id) DO NOTHING;
+
+INSERT INTO service_orders (
+    id, user_id, request_owner_id, service_id, actor_id, kind, idempotency_key, request,
+    snapshot, created_at
+)
+SELECT 'ac000000000000000000000000000003', user_id, user_id, id, 910000001, 'activate',
+       'dev-seed-manual-service', '{}',
+       json_build_object('terms', terms, 'plan_id', plan_id, 'plan_revision', plan_revision,
+                         'starts_at', starts_at, 'expires_at', expires_at, 'fulfillment', 'manual'),
+       created_at
+FROM user_services WHERE id = 'ac000000000000000000000000000002'
+ON CONFLICT (id) DO NOTHING;

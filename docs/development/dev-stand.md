@@ -13,14 +13,13 @@ dev-stand 是保留的通用 Docker Compose QA 工具链，运行 Mini Shop、Po
 | 用途 | 配置与命令 | 初始数据和生命周期 |
 | --- | --- | --- |
 | 本项目独立服务开发 | `.env.project-dev`、`project:*`；基础两份 Compose 后叠加 `docker-compose.project-dev.yml` | `seed-project-accounts.sql` 只补基础账号与 owner 角色，已有账号不覆盖；`seed-project-panel.sql` 只补开发令牌，不造订阅、支付、面板用户或 Node。项目命令还启动 worker。 |
-| 上游兼容 QA | `.env.remnawave-dev`、`dev:stand:*`；基础 `docker-compose-dev.yml` 加 Remnawave overlay | `seed-minishop.sql`、`seed-remnawave.sql` 使用账号级订阅／支付夹具；可另启用 `mock-data`。 |
+| 上游兼容 QA | `.env.remnawave-dev`、`dev:stand:*`；基础 `docker-compose-dev.yml` 加 Remnawave overlay | 保留历史订阅和支付夹具。`seed-minishop.sql` 另提供一份待交付的 `Local QA shared` 手工开通记录，包含开通单，无面板身份或同步任务。可另启用 `mock-data`。 |
 | 可复用测试运行器 | `check:local`、`qa:local` | 工具依赖缓存及一次性测试资源，见[测试环境](../test-environments.md)，不是日常业务库。 |
 
 这些区别可从根 `package.json`、项目 overlay 和 `deploy/dev/seed-project-*.sql` 核对。
 相同的本机端口、测试邮箱或密码不表示同一环境；运行任何 seed 前先确认配置、Compose 项目和数据库。
 通用 seed 的幂等不等于不覆盖夹具，不能在项目环境重播它来“补齐测试数据”。
-源码中的旧业务停用策略也不会因加载通用 seed 而解除；下文旧支付／订阅场景是兼容参考，
-不能据此承诺本派生项目全栈 QA 可不加区分地通过。接手顺序及验收证据见[接手指南](../handoff.md)。
+加载通用 seed 后，旧业务入口仍保持停用。接手顺序及验收证据见[接手指南](../handoff.md)。
 
 从仓库根目录进入上游环境的简短命令：
 
@@ -165,7 +164,7 @@ QA_PAYMENT_ENABLED=True
 QA_PAYMENT_SECRET=dev_qa_payment_secret_change_me
 ```
 
-`QA_AUTH_ENABLED` 仅在 `APP_RUNTIME_MODE=development|test` 时，将一次性邮箱验证码放入 `/api/auth/email/request` 响应。`QA_PAYMENT_ENABLED` 启用本地 `qa` 提供者，其 webhook 只接受通过 `X-QA-Payment-Signature` 携带 HMAC 签名的载荷。这些公开测试配置不得用于公网。
+`QA_AUTH_ENABLED` 仅在 `APP_RUNTIME_MODE=development|test` 时，将一次性邮箱验证码放入 `/api/auth/email/request` 响应。保留的上游测试支付配置无法恢复已停用的支付和回调入口。这些公开测试配置不得用于公网。
 
 ## 启动
 
@@ -200,16 +199,19 @@ npm run dev:stand:logs
 
 ```powershell
 $env:QA_FULLSTACK = "1"
+$env:QA_ENV_FILE = ".env.remnawave-dev"
 $env:QA_API_BASE_URL = "http://127.0.0.1:18082"
 $env:QA_WEBHOOK_BASE_URL = "http://127.0.0.1:18080"
 $env:QA_FRONTEND_URL = "http://127.0.0.1:18082"
+$env:QA_REMNAWAVE_PRESET = "3.4.5"
+$env:QA_REMNAWAVE_API_URL = "http://127.0.0.1:3000/api"
 $env:QA_REMNAWAVE_HEALTH_URL = "http://127.0.0.1:3001/health"
 $env:QA_DB_DSN = "postgresql://remnawave_minishop:remnawave_minishop@127.0.0.1:6768/remnawave_minishop"
-$env:QA_PAYMENT_SECRET = "dev_qa_payment_secret_change_me"
 npm run qa:fullstack
 ```
 
 没有 `QA_FULLSTACK=1` 时跳过 `tests/qa`，避免普通 `pytest` 依赖 Docker Compose。
+管理台检查默认预期应用处于 `dry_run`。使用隔离面板的 `live` 模式时，启动应用和执行测试的终端均需设置 `PANEL_WRITE_MODE=live`。面板 API 契约测试会在本地面板单独创建并清理临时用户，不能指向生产面板。
 
 Windows 上普通完整 pytest 可用隔离 Linux 运行器：
 
@@ -358,15 +360,12 @@ docker compose --env-file .env.remnawave-dev `
 
 <a id="автоматизация-реальных-qa-сценариев"></a>
 
-`tests/qa` 通过 `npm run qa:fullstack` 在统一环境运行。runes 计划的模拟冒烟测试只检查不带 backend 的静态演示；全栈 QA 则检查真实认证、CSRF、支付 webhook、后台保存及数据库状态。
-
-上游场景包括：
+在上述隔离环境运行 `npm run qa:fullstack`，检查以下行为。
 
 - 通过 `/api/auth/email/request` 和 `/api/auth/email/verify` 完成邮箱认证。
 - 携 CSRF 保护请求 `/api/account/language`。
-- 通过 `/api/payments` 使用 `qa` 提供者创建支付。
-- 经 HMAC webhook `/webhook/qa-payment` 调用真实 `finalize_successful_payment` 激活订阅。
-- webhook 后检查 PostgreSQL 的 `payments` 与 `subscriptions`。
+- 试用、购买、赠礼及 `/webhook/qa-payment` 返回 HTTP 410。前三项逐项核对数据库，确保未新建付款、礼品、订阅、独立服务或面板绑定。
+- 管理台核对服务、开通记录、同套餐续期预检和权限。对不存在的节点仅做预览与复核，核对无法执行且操作记录不变。
 - 管理员登录，并通过 `/api/admin/settings` 保存 `SERVER_STATUS_URL`。
 - 检查 Remnawave 健康及 Panel/Subscription Page 固定版本。
 

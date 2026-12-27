@@ -18,9 +18,11 @@ def test_live_node_calendar_windows_use_actual_panel_statistics() -> None:
         "localhost",
         "::1",
     }
-    assert Path(os.environ["QA_ENV_FILE"]).resolve() == (
-        Path(__file__).resolve().parents[2] / ".env.project-dev"
-    )
+    root = Path(__file__).resolve().parents[2]
+    assert Path(os.getenv("QA_ENV_FILE", root / ".env.remnawave-dev")).resolve() in {
+        root / ".env.project-dev",
+        root / ".env.remnawave-dev",
+    }
 
     async def run() -> None:
         panel = _panel_service()

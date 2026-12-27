@@ -239,11 +239,12 @@ def test_cross_owner_reservations_have_one_winner_and_preserve_loser(winner: int
         loser = 1 - winner
         async with factory() as session:
             before = await snapshot(session, fixture.services[loser].id)
-        (operation, duplicate), rejected = await contend(
+        reservation, rejected = await contend(
             factory,
             partial(reserve, fixture=fixture, index=winner),
             partial(reserve, fixture=fixture, index=loser),
         )
+        operation, duplicate = reservation
         assert not duplicate and isinstance(rejected, ServiceConflict)
         assert str(rejected) == "exit_revision_changed"
         async with factory() as session:
@@ -322,9 +323,10 @@ def test_reservation_and_activation_cannot_allocate_the_same_candidate(reserve_f
             return service, duplicate
 
         if reserve_first:
-            (operation, duplicate), activation_rejected = await contend(
+            reservation, activation_rejected = await contend(
                 factory, partial(reserve, fixture=fixture), activate
             )
+            operation, duplicate = reservation
             assert not duplicate and isinstance(activation_rejected, ServiceConflict)
             assert activation_rejected.code == "exit_unavailable"
             async with factory() as session:

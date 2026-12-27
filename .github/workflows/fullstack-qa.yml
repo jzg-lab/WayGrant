@@ -19,6 +19,8 @@ jobs:
     name: Dev stand QA (Remnawave ${{ matrix.remnawave }})
     runs-on: ubuntu-latest
     timeout-minutes: 55
+    env:
+      PANEL_WRITE_MODE: live
     strategy:
       fail-fast: false
       matrix:
@@ -85,13 +87,12 @@ jobs:
           provenance: false
 
       - name: Start dev stand
-        env:
-          PANEL_WRITE_MODE: live
         run: bash scripts/ci-start-dev-stand.sh
 
       - name: Run full-stack QA
         env:
           QA_FULLSTACK: "1"
+          QA_ENV_FILE: .env.remnawave-dev
           QA_API_BASE_URL: http://127.0.0.1:18082
           QA_WEBHOOK_BASE_URL: http://127.0.0.1:18080
           QA_FRONTEND_URL: http://127.0.0.1:18082
@@ -99,7 +100,6 @@ jobs:
           QA_REMNAWAVE_API_URL: http://127.0.0.1:3000/api
           QA_REMNAWAVE_PRESET: ${{ matrix.remnawave }}
           QA_DB_DSN: postgresql://remnawave_minishop:remnawave_minishop@127.0.0.1:6768/remnawave_minishop
-          QA_PAYMENT_SECRET: dev_qa_payment_secret_change_me
         run: npm run qa:fullstack
 
       - name: Capture compose logs
