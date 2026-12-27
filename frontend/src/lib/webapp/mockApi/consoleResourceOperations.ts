@@ -14,6 +14,7 @@ import {
   type ResourcePreview,
 } from "../../../admin/sections/nodes/resourcePreview";
 import {
+  catalogResponse,
   consoleResourceCatalogFixture,
   consoleResourceDraftPreviewFixture,
   consoleResourcePreviewFixture,
@@ -258,17 +259,15 @@ export function consoleResourceOperationsDemoResponse(path: string, options: Req
     return invalidBody();
   }
   if (!record(body)) return invalidBody();
-  if (route === "/admin/console/resources/catalog" && method === "GET")
-    return url.search
-      ? error("invalid_resource_catalog_query", 400)
-      : {
-          ok: true,
-          ...(typeof window !== "undefined" &&
-          new URLSearchParams(window.location.search).get("visual_demo") === "1"
-            ? visualCatalog(consoleResourceCatalogFixture())
-            : consoleResourceCatalogFixture()),
-          execution_available: true,
-        };
+  if (route === "/admin/console/resources/catalog" && method === "GET") {
+    const catalog =
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("visual_demo") === "1"
+        ? visualCatalog(consoleResourceCatalogFixture())
+        : consoleResourceCatalogFixture();
+    catalog.execution_available = true;
+    return catalogResponse(catalog, url.searchParams);
+  }
   if (previewRequest && method === "POST") {
     const revalidate = route.endsWith("/revalidate");
     if (

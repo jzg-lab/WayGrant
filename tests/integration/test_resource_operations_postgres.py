@@ -1,7 +1,7 @@
 """Opt-in PostgreSQL resource gates; only Panel transport is simulated."""
 
 import asyncio
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import cast
 from unittest.mock import AsyncMock
@@ -41,6 +41,7 @@ from bot.services.resource_preview_read import stable_resource_preview
 from bot.services.service_usage_sync import synchronize_service_usage
 from config.service_changes import ServiceChange
 from config.settings import Settings
+from db.dal.admin_console_summary_dal import certificate_checks, published_certificate
 from db.dal.service_changes_dal import change_service
 from db.dal.user_services_dal import ServiceConflict, activate_service, save_plan
 from db.migrator.chain_0118_resource_operations import _upgrade as upgrade_resources
@@ -109,6 +110,51 @@ async def activate(session: AsyncSession, plan_id: str) -> UserService:
     )
     assert not duplicate
     return service
+
+
+def test_line_certificate_cannot_fall_back_to_an_older_publication() -> None:
+    async def run(factory: async_sessionmaker[AsyncSession]) -> None:
+        now = datetime.now(UTC)
+        expiry = now + timedelta(days=60)
+        async with factory.begin() as session:
+            for index, digest in enumerate(("a" * 64, "b" * 64)):
+                session.add(
+                    ResourceOperation(
+                        id=str(index) * 32,
+                        actor_id=1,
+                        idempotency_key=str(index),
+                        operation="host_update",
+                        target_id=H1,
+                        status="succeeded",
+                        created_at=now,
+                        completed_at=now + timedelta(seconds=index),
+                        baseline_ids=[],
+                        preview={},
+                        fingerprint="c" * 64,
+                        request={
+                            "publication": {
+                                "protocol": "hy2",
+                                "node_id": N1,
+                                "certificate_expires_at": expiry.isoformat(),
+                            }
+                        },
+                        observation={
+                            "publication_digest": digest,
+                            "values": {"is_disabled": False},
+                        },
+                    )
+                )
+                await session.flush()
+                assert await published_certificate(session, H1, digest, N1, "hy2") == (
+                    expiry,
+                    now + timedelta(seconds=index),
+                )
+            assert await published_certificate(session, H1, "a" * 64, N1, "hy2") is None
+            assert await published_certificate(session, H1, "b" * 64, N1, "vless") is None
+            assert await certificate_checks(session, now) == []
+            assert len(await certificate_checks(session, expiry)) == 1
+
+    scenario(run)
 
 
 def test_activation_commit_invalidates_the_confirmed_resource_preview() -> None:

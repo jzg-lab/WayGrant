@@ -12519,6 +12519,16 @@
             "title": "Hosts",
             "type": "array"
           },
+          "line_settings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LineSettingsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "node_labels": {
             "additionalProperties": {
               "$ref": "#/components/schemas/ConsoleNodeIdentityOut"
@@ -17171,6 +17181,141 @@
           "dedicated"
         ],
         "title": "LineExitsOut",
+        "type": "object"
+      },
+      "LineSettingOut": {
+        "description": "脱敏后的面板取值。入站原值和被忽略的线路设置仅供核对差异。",
+        "properties": {
+          "dynamic": {
+            "default": false,
+            "title": "Dynamic",
+            "type": "boolean"
+          },
+          "ignored_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Ignored Value"
+          },
+          "inbound_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Inbound Value"
+          },
+          "source": {
+            "enum": [
+              "host",
+              "inbound",
+              "panel",
+              "client",
+              "blank",
+              "address",
+              "domain",
+              "not_applicable",
+              "unknown"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Value"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "title": "LineSettingOut",
+        "type": "object"
+      },
+      "LineSettingsOut": {
+        "description": "单条线路生成订阅的基础参数，不能证明客户端实际握手结果。",
+        "properties": {
+          "alpn": {
+            "$ref": "#/components/schemas/LineSettingOut"
+          },
+          "certificate_confirmed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Certificate Confirmed At"
+          },
+          "certificate_expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Certificate Expires At"
+          },
+          "fingerprint": {
+            "$ref": "#/components/schemas/LineSettingOut"
+          },
+          "host_id": {
+            "title": "Host Id",
+            "type": "string"
+          },
+          "network": {
+            "$ref": "#/components/schemas/LineSettingOut"
+          },
+          "protocol": {
+            "enum": [
+              "vless",
+              "hy2"
+            ],
+            "title": "Protocol",
+            "type": "string"
+          },
+          "security": {
+            "$ref": "#/components/schemas/LineSettingOut"
+          },
+          "sni": {
+            "$ref": "#/components/schemas/LineSettingOut"
+          }
+        },
+        "required": [
+          "host_id",
+          "protocol",
+          "network",
+          "security",
+          "sni",
+          "alpn",
+          "fingerprint"
+        ],
+        "title": "LineSettingsOut",
         "type": "object"
       },
       "LinkedPlanOut": {
@@ -33806,6 +33951,17 @@
     "/api/admin/console/resources/catalog": {
       "get": {
         "operationId": "get_admin_console_resource_catalog_route",
+        "parameters": [
+          {
+            "description": "只核对指定线路的高级配置，省略时不返回专业参数。",
+            "in": "query",
+            "name": "line_settings_for",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {

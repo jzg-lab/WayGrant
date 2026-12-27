@@ -151,23 +151,30 @@
     (trigger ?? content?.querySelector<HTMLInputElement>("input"))?.focus();
   }
   let plans = $state.raw<GroupPlans>("loading");
-  async function load() {
+  async function load(lineId?: string) {
     const token = ++request;
     controller?.abort();
     controller = new AbortController();
-    plans = "loading";
-    void readGroupPlans(api, controller.signal).then((result) => {
-      if (token === request) plans = result;
-    });
+    if (!lineId || plans === "loading") {
+      plans = "loading";
+      void readGroupPlans(api, controller.signal).then((result) => {
+        if (token === request) plans = result;
+      });
+    }
     loading = true;
     failed = false;
     try {
       const result = unwrap(
-        await api("/admin/console/resources/catalog", { signal: controller.signal })
+        await api(
+          lineId
+            ? `/admin/console/resources/catalog?line_settings_for=${encodeURIComponent(lineId)}`
+            : "/admin/console/resources/catalog",
+          { signal: controller.signal }
+        )
       );
       if (token !== request) return;
       catalog = result;
-      if (result.coverage === "complete") cache?.setQueryData(catalogKey, result);
+      if (!lineId && result.coverage === "complete") cache?.setQueryData(catalogKey, result);
       else cache?.removeQueries({ queryKey: catalogKey });
     } catch {
       if (token !== request) return;
@@ -268,7 +275,7 @@
         variant="ghost"
         size="icon"
         disabled={loading}
-        onclick={load}
+        onclick={() => load()}
         aria-label={at("refresh")}
         title={at("refresh")}><RefreshCw size={16} /></AdminButton
       >
@@ -346,6 +353,8 @@
   {#if catalog}<ConsoleResourceCatalogStatus {catalog} {at} compact />{/if}
 </section>
 {#if resource && catalog && !createKind}{#key `${route.kind}:${resource.id}`}<ConsoleResourceDetail
+      {loading}
+      refreshLine={load}
       {plans}
       {api}
       {catalog}

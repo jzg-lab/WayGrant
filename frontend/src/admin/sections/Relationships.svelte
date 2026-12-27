@@ -67,7 +67,9 @@
       if (!signal.aborted) loading = false;
     }
   }
-  function start() {
+  let opener: HTMLElement | null = null;
+  function start(event: MouseEvent) {
+    opener = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
     stack = target ? [target] : [];
     query = "";
     category = "";
@@ -183,7 +185,10 @@
     class="admin-dialog"
     title={at("links_title")}
     closeLabel={at("close")}
-    onclose={close}
+    onclose={() => {
+      close();
+      opener?.focus();
+    }}
   >
     <div class="links" data-relationships>
       <header tabindex="-1" bind:this={top}>

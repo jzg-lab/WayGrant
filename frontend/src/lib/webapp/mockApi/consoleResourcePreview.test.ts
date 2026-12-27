@@ -17,6 +17,23 @@ const change: components["schemas"]["ResourceNodeChange"] = {
 };
 const client = createApiClient({ mockApi: consoleResourcePreviewDemoResponse });
 describe("read-only resource preview mock", () => {
+  it("only returns advanced values on a targeted catalog request", async () => {
+    const catalog = unwrap(await client.api("/admin/console/resources/catalog"));
+    expect(catalog.line_settings).toBeUndefined();
+    const id = catalog.hosts[0].id;
+    const expanded = unwrap(
+      await client.api(`/admin/console/resources/catalog?line_settings_for=${id}`)
+    );
+    expect(expanded.line_settings).toMatchObject({
+      host_id: id,
+      protocol: "vless",
+      sni: { source: "inbound", value: "edge.example.test" },
+      alpn: { source: "not_applicable" },
+    });
+    expect(
+      unwrap(await client.api("/admin/console/resources/catalog")).line_settings
+    ).toBeUndefined();
+  });
   it("provides a fresh safe catalog without mutating shared inventory", async () => {
     const result = unwrap(await client.api("/admin/console/resources/catalog"));
     expect(result).toMatchObject({

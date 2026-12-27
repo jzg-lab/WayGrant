@@ -2,10 +2,12 @@
 
 from datetime import UTC, datetime, timedelta
 from typing import cast
+from uuid import UUID
 
 import pytest
 
-from bot.app.web.admin_console_resource_schemas import ConsoleResourceCatalogOut
+from bot.app.web.admin_console_resource_schemas import ConsoleResourceCatalogOut, LineSettingsOut
+from bot.services.line_settings import read_line_settings
 from bot.services.protocol_publication import protocol_type
 from bot.services.resource_operation_runner import run_pending_resource_operation
 from bot.services.resource_operations import CHANGE_ADAPTER
@@ -53,6 +55,185 @@ class ProtocolPublicationTests(ResourceOperationDatabaseCase):
 
     async def load_catalog(self) -> ConsoleResourceCatalogOut:
         return build_resource_catalog(await read_preview_inventory(self.panel))
+
+    async def line(self) -> LineSettingsOut | None:
+        inventory = await read_preview_inventory(self.panel)
+        catalog = build_resource_catalog(inventory)
+        async with self.sessions() as session:
+            return await read_line_settings(session, inventory, catalog.protocol_options, UUID(H1))
+
+    async def test_certificate_registration_requires_exact_host_and_active_node_reference(
+        self,
+    ) -> None:
+        host = self.rows("/hosts")[0]
+        host.update(
+            inbound={"configProfileUuid": P1, "configProfileInboundUuid": I2},
+            internalSquads={"mode": "ALLOW_ONLY", "squads": [G1]},
+            securityLayer="DEFAULT",
+            keepSniBlank=False,
+            overrideSniFromAddress=False,
+            alpn="h3",
+            sni="edge.example.test",
+            fingerprint=None,
+        )
+        self.catalog = await self.load_catalog()
+        queued = await self.submit(
+            {
+                "operation": "host_update",
+                "target_id": H1,
+                "patch": {"group_mode": "ALLOW_ONLY", "group_ids": [G1, G2]},
+                "publication": self.hy2()["publication"],
+            }
+        )
+        await run_pending_resource_operation(self.sessions, self.panel)
+        assert (await self.output(queued.id)).status == "succeeded"
+        settings = await self.line()
+        assert settings and settings.protocol == "hy2" and settings.network.value == "hysteria"
+        assert settings.alpn.value == "h3" and settings.sni.source == "host"
+        assert settings.certificate_expires_at and settings.certificate_confirmed_at
+        assert settings.certificate_expires_at > datetime.now(UTC) + timedelta(days=59)
+        assert SECRET not in settings.model_dump_json()
+        host["port"] = 8443
+        changed = await self.line()
+        assert changed and changed.certificate_expires_at is None
+        host["port"] = 443
+        profile = cast(dict[str, object], self.node["configProfile"])
+        profile["activeInbounds"] = []
+        inactive = await self.line()
+        assert inactive and inactive.certificate_confirmed_at is None
+        self.writes.assert_awaited_once()
+
+    async def test_line_settings_explain_security_overrides_and_client_defaults(self) -> None:
+        host = self.rows("/hosts")[0]
+        host.update(
+            securityLayer="DEFAULT",
+            keepSniBlank=False,
+            overrideSniFromAddress=False,
+            address="fallback.example.test",
+            alpn=None,
+            sni=None,
+            fingerprint=None,
+        )
+        tls: dict[str, object] = {"alpn": ["h2", "http/1.1"], "fingerprint": "safari"}
+        stream: dict[str, object] = {
+            "network": "grpc",
+            "security": "reality",
+            "realitySettings": {
+                "serverNames": ["edge.example.test", "other.example.test"],
+                "privateKey": SECRET,
+            },
+            "tlsSettings": tls,
+        }
+        self.profile["config"] = {
+            "inbounds": [{"protocol": "vless", "tag": "alpha", "streamSettings": stream}]
+        }
+        reality = await self.line()
+        assert (
+            reality and reality.sni.value == "edge.example.test" and reality.sni.source == "inbound"
+        )
+        assert reality.alpn.source == "not_applicable" and reality.network.value == "grpc"
+        assert reality.fingerprint.source == "panel" and reality.fingerprint.value == "chrome"
+        assert SECRET not in reality.model_dump_json()
+        host["securityLayer"] = "TLS"
+        inherited = await self.line()
+        assert (
+            inherited
+            and inherited.security.value == "tls"
+            and inherited.security.inbound_value == "reality"
+        )
+        assert inherited.sni.source == "domain" and inherited.sni.value == host["address"]
+        assert inherited.alpn.value == "h2,http/1.1" and inherited.alpn.source == "inbound"
+        tls["alpn"] = ["http/1.1", "h2"]
+        ordered = await self.line()
+        assert ordered and ordered.alpn.value == "http/1.1,h2"
+        for invalid_alpn in (["h2", SECRET], ["h2", "h2"], [{"value": SECRET}]):
+            tls["alpn"] = invalid_alpn
+            invalid = await self.line()
+            assert (
+                invalid
+                and invalid.alpn.source == "unknown"
+                and SECRET not in invalid.model_dump_json()
+            )
+        tls["alpn"] = ["h2", "http/1.1"]
+        host.update(
+            fingerprint="firefox",
+            alpn="h2",
+            sni="alt.example.test",
+            keepSniBlank=True,
+            overrideSniFromAddress=True,
+        )
+        forced = await self.line()
+        assert (
+            forced
+            and forced.sni.source == "blank"
+            and forced.sni.ignored_value == "alt.example.test"
+        )
+        assert forced.alpn.source == "host" and forced.alpn.inbound_value == "h2,http/1.1"
+        assert (
+            forced.fingerprint.value == "firefox" and forced.fingerprint.inbound_value == "safari"
+        )
+        host.update(keepSniBlank=False, overrideSniFromAddress=False, alpn=None, fingerprint=None)
+        tls.clear()
+        tls["serverName"] = "tls.example.test"
+        changed = await self.line()
+        assert (
+            changed
+            and changed.sni.source == "host"
+            and changed.sni.inbound_value == "tls.example.test"
+        )
+        assert changed.alpn.source == "client"
+        for sni in ("*.example.test", "a.example.test,b.example.test"):
+            host["sni"] = sni
+            dynamic = await self.line()
+            assert dynamic and dynamic.sni.dynamic and dynamic.sni.value is None
+            assert sni not in dynamic.model_dump_json()
+        host["securityLayer"] = "NONE"
+        disabled = await self.line()
+        assert disabled and disabled.security.value == "none"
+        assert all(
+            field.source == "not_applicable"
+            for field in (disabled.sni, disabled.alpn, disabled.fingerprint)
+        )
+        self.writes.assert_not_awaited()
+
+    async def test_malformed_settings_do_not_disclose_raw_values_or_hide_the_catalog(self) -> None:
+        host = self.rows("/hosts")[0]
+        host.update(
+            securityLayer="TLS",
+            keepSniBlank=False,
+            overrideSniFromAddress=False,
+            sni=f"https://{SECRET}@example.test",
+            alpn=[SECRET],
+            fingerprint=SECRET,
+        )
+        invalid = await self.line()
+        assert invalid and SECRET not in invalid.model_dump_json()
+        assert all(
+            value.source == "unknown" for value in (invalid.sni, invalid.alpn, invalid.fingerprint)
+        )
+        assert (await self.load_catalog()).draft_available
+        host["keepSniBlank"] = "false"
+        host["sni"] = "unused.example.test"
+        malformed = await self.line()
+        assert malformed and malformed.sni.source == "unknown" and malformed.sni.value is None
+        self.payloads["/system/metadata"] = {"version": "3.5.0"}
+        assert await self.line() is None
+        self.payloads["/system/metadata"] = {"version": "3.4.5"}
+        entry = {"tag": "alpha", "protocol": "vless"}
+        for entries in (
+            [entry, entry],
+            [dict(entry, protocol=SECRET)],
+            [dict(entry, streamSettings={"network": SECRET})],
+            [],
+        ):
+            self.profile["config"] = {"inbounds": entries}
+            assert await self.line() is None
+        self.profile["config"] = {"inbounds": [entry]}
+        default = await self.line()
+        assert default and default.security.value == "none" and default.network.source == "panel"
+        cast(list[dict[str, object]], self.profile["inbounds"])[1]["tag"] = "alpha"
+        assert await self.line() is None
+        self.writes.assert_not_awaited()
 
     def hy2(self) -> dict[str, object]:
         choice = next(

@@ -20,7 +20,10 @@ import {
   resetResourceOperationsDemo,
   seedResourceOperationDemo,
 } from "../../src/lib/webapp/mockApi/consoleResourceOperations";
-import { consoleResourceCatalogFixture } from "../../src/lib/webapp/mockApi/consoleResourcePreview";
+import {
+  catalogResponse,
+  consoleResourceCatalogFixture,
+} from "../../src/lib/webapp/mockApi/consoleResourcePreview";
 
 export type Language = "en" | "ru" | "zh-hans";
 export const query = "?mock=services&theme_preview=dark";
@@ -54,7 +57,7 @@ export async function installResources(page: Page, language: Language) {
     calls: [] as { path: string; method: string; body: Record<string, unknown> }[],
     errors: [] as string[],
     unexpected: [] as string[],
-    fail: "" as "" | "reject" | "after" | "evidence" | "retry",
+    fail: "" as "" | "reject" | "after" | "evidence" | "retry" | "settings",
     drift: false,
     unclassifiedOnly: false,
     issue: "" as "" | "grant" | "denied" | "receipt" | "changed",
@@ -155,8 +158,19 @@ export async function installResources(page: Page, language: Language) {
         data_plane_verified: false,
       });
     }
-    if (path === "/admin/console/resources/catalog")
-      return reply({ ok: true, ...catalog, execution_available: trace.available });
+    if (path.split("?")[0] === "/admin/console/resources/catalog") {
+      const query = new URL(path, "https://demo.test").searchParams;
+      const target = query.get("line_settings_for");
+      if (target && trace.fail === "settings")
+        return reply({ ok: false, error: "private_upstream_credential" }, 503);
+      const { line_settings, ...snapshot } = catalog;
+      const result = catalogResponse(snapshot, query);
+      return reply({
+        ...result,
+        ...(target && line_settings ? { line_settings } : {}),
+        execution_available: trace.available,
+      });
+    }
     if (
       path === "/admin/console/resources/operations" &&
       method === "POST" &&

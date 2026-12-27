@@ -1,6 +1,7 @@
 """UC-06 draft inventory, preview and revalidation; no panel mutation endpoint."""
 
 import hmac
+from uuid import UUID
 
 from aiohttp import web
 from sqlalchemy.exc import SQLAlchemyError
@@ -25,6 +26,7 @@ from bot.app.web.route_contracts import (
     ok_envelope_for,
     register_contract,
 )
+from bot.services.line_settings import read_line_settings
 from bot.services.resource_permissions import (
     WRITE_SCOPES,
     add_last_receipts,
@@ -93,7 +95,11 @@ async def admin_console_resource_catalog_route(request: web.Request) -> web.Resp
     except web.HTTPException as exc:
         exc.headers["Cache-Control"] = "private, no-store"
         raise
-    if request.query:
+    try:
+        line_id = UUID(request.query["line_settings_for"]) if request.query else None
+        if len(request.query) > 1:
+            raise ValueError("invalid_resource_catalog_query")
+    except (KeyError, ValueError):
         response = _error(400, "invalid_resource_catalog_query")
     else:
         inventory = await read_preview_inventory(get_panel_service(request))
@@ -108,6 +114,10 @@ async def admin_console_resource_catalog_route(request: web.Request) -> web.Resp
         result.permissions = catalog_permissions(result, panel)
         async with get_session_factory(request)() as session:
             await add_last_receipts(session, result.permissions)
+            if line_id:
+                result.line_settings = await read_line_settings(
+                    session, inventory, result.protocol_options, line_id
+                )
         result.execution_available = (
             result.coverage == "complete"
             and resource_writes_enabled(panel)
@@ -163,6 +173,14 @@ def setup_admin_console_resource_routes(app: web.Application) -> None:
             response_schema=ok_envelope_for(ConsoleResourceCatalogOut),
             models=(ConsoleResourceCatalogOut,),
             security=ADMIN_SECURITY,
+            query_parameters=(
+                {
+                    "name": "line_settings_for",
+                    "in": "query",
+                    "schema": {"type": "string", "format": "uuid"},
+                    "description": "只核对指定线路的高级配置，省略时不返回专业参数。",
+                },
+            ),
         ),
     )
     app.router.add_get("/api/admin/console/resources/catalog", admin_console_resource_catalog_route)

@@ -63,7 +63,7 @@ test("Search by type in overview, return to the filtered results and close a nes
   await expect(dialog).toContainText("线路与出口");
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
-  await expect(detail).toBeVisible();
+  await expect(detail).toBeFocused();
 });
 
 test("Open the selected node and its group from search without losing the admin route", async ({

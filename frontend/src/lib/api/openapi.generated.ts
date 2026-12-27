@@ -11323,6 +11323,7 @@ export interface components {
       groups: components["schemas"]["ResourceValuesOut"][];
       /** Hosts */
       hosts: components["schemas"]["ResourceValuesOut"][];
+      line_settings?: components["schemas"]["LineSettingsOut"] | null;
       /**
        * Node Labels
        * @description 仅供后台按节点 UUID 显示，不参与草稿或客户线路命名
@@ -13174,6 +13175,74 @@ export interface components {
       plans: components["schemas"]["LinkedPlanOut"][];
       /** Services */
       services: components["schemas"]["LineExitServiceOut"][];
+    };
+    /**
+     * LineSettingOut
+     * @description 脱敏后的面板取值。入站原值和被忽略的线路设置仅供核对差异。
+     */
+    LineSettingOut: {
+      /**
+       * Dynamic
+       * @default false
+       */
+      dynamic: boolean;
+      /**
+       * Ignored Value
+       * @default null
+       */
+      ignored_value: string | null;
+      /**
+       * Inbound Value
+       * @default null
+       */
+      inbound_value: string | null;
+      /**
+       * Source
+       * @enum {string}
+       */
+      source:
+        | "host"
+        | "inbound"
+        | "panel"
+        | "client"
+        | "blank"
+        | "address"
+        | "domain"
+        | "not_applicable"
+        | "unknown";
+      /**
+       * Value
+       * @default null
+       */
+      value: string | null;
+    };
+    /**
+     * LineSettingsOut
+     * @description 单条线路生成订阅的基础参数，不能证明客户端实际握手结果。
+     */
+    LineSettingsOut: {
+      alpn: components["schemas"]["LineSettingOut"];
+      /**
+       * Certificate Confirmed At
+       * @default null
+       */
+      certificate_confirmed_at: string | null;
+      /**
+       * Certificate Expires At
+       * @default null
+       */
+      certificate_expires_at: string | null;
+      fingerprint: components["schemas"]["LineSettingOut"];
+      /** Host Id */
+      host_id: string;
+      network: components["schemas"]["LineSettingOut"];
+      /**
+       * Protocol
+       * @enum {string}
+       */
+      protocol: "vless" | "hy2";
+      security: components["schemas"]["LineSettingOut"];
+      sni: components["schemas"]["LineSettingOut"];
     };
     /** LinkedPlanOut */
     LinkedPlanOut: {
@@ -20483,7 +20552,10 @@ export interface operations {
   };
   get_admin_console_resource_catalog_route: {
     parameters: {
-      query?: never;
+      query?: {
+        /** @description 只核对指定线路的高级配置，省略时不返回专业参数。 */
+        line_settings_for?: string;
+      };
       header?: never;
       path?: never;
       cookie?: never;

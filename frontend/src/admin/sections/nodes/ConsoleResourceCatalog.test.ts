@@ -66,6 +66,8 @@ describe("resource catalog presentation", () => {
       catalog,
       resource: catalog.hosts[0],
       kind: "host" as const,
+      loading: false,
+      refreshLine: api,
       currentUrl: "https://console.test/app/admin/node-resources?resources_q=HK",
       routePrefix: "/app",
       onclose: () => {},

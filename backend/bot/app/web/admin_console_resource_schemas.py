@@ -300,10 +300,47 @@ class ResourcePermissionOut(HttpResponseModel):
     last_attempt_at: datetime | None = None
 
 
+class LineSettingOut(HttpResponseModel):
+    """脱敏后的面板取值。入站原值和被忽略的线路设置仅供核对差异。"""
+
+    source: Literal[
+        "host",
+        "inbound",
+        "panel",
+        "client",
+        "blank",
+        "address",
+        "domain",
+        "not_applicable",
+        "unknown",
+    ]
+    value: str | None = None
+    dynamic: bool = False
+    inbound_value: str | None = None
+    ignored_value: str | None = None
+
+
+class LineSettingsOut(HttpResponseModel):
+    """单条线路生成订阅的基础参数，不能证明客户端实际握手结果。"""
+
+    host_id: str
+    protocol: Literal["vless", "hy2"]
+    network: LineSettingOut
+    security: LineSettingOut
+    sni: LineSettingOut
+    alpn: LineSettingOut
+    fingerprint: LineSettingOut
+    certificate_expires_at: datetime | None = None
+    certificate_confirmed_at: datetime | None = None
+
+
 class ConsoleResourceCatalogOut(HttpResponseModel):
     """仅用于生成草稿的资源目录，不包含服务影响确认或执行授权。"""
 
     protocol_options: list[ProtocolOptionOut] = Field(default_factory=list)
+    line_settings: LineSettingsOut | None = Field(
+        default_factory=lambda: None, exclude_if=lambda item: item is None
+    )
     permissions: list[ResourcePermissionOut] = Field(default_factory=list)
 
     groups: list[ResourceValuesOut]

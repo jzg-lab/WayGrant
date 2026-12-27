@@ -415,11 +415,46 @@ function parseDraft(value: unknown): DraftChange | null {
   };
 }
 
+export function catalogResponse(catalog: ResourceCatalog, query: URLSearchParams) {
+  const id = query.get("line_settings_for");
+  if (
+    query.size > 1 ||
+    (query.size && (!id || !/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(id)))
+  )
+    return { ok: false, error: "invalid_resource_catalog_query", status: 400 };
+  const host = catalog.hosts.find((item) => item.id === id);
+  if (id && host && catalog.observed_panel_version === "3.4.5") {
+    const base = { dynamic: false, inbound_value: null, ignored_value: null };
+    const inherited = "edge.example.test";
+    catalog.line_settings = {
+      host_id: id,
+      protocol: "vless",
+      network: { ...base, source: "inbound", value: "tcp" },
+      security: { ...base, source: "inbound", value: "reality" },
+      sni:
+        host === catalog.hosts[1]
+          ? {
+              ...base,
+              source: "address",
+              value: host.address ?? null,
+              inbound_value: inherited,
+              ignored_value: "alt.example.test",
+            }
+          : { ...base, source: "inbound", value: inherited },
+      alpn: { ...base, source: "not_applicable", value: null },
+      fingerprint: { ...base, source: "panel", value: "chrome" },
+      certificate_confirmed_at: null,
+      certificate_expires_at: null,
+    };
+  }
+  return { ok: true, ...catalog };
+}
+
 export function consoleResourcePreviewDemoResponse(path: string, options: RequestInit): unknown {
-  const route = new URL(path, "https://demo.test").pathname;
+  const { pathname: route, searchParams } = new URL(path, "https://demo.test");
   if (route === "/admin/console/resources/catalog")
     return !options.method || options.method === "GET"
-      ? { ok: true, ...consoleResourceCatalogFixture() }
+      ? catalogResponse(consoleResourceCatalogFixture(), searchParams)
       : { ok: false, error: "method_not_allowed" };
   if (
     route !== "/admin/console/resources/preview" &&

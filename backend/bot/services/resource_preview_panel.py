@@ -58,6 +58,13 @@ class PreviewHostGroups(BaseModel):
 
 
 class PreviewHost(ResourceRef):
+    # Untrusted optional fields for the per-line view, excluded from drafts and logs.
+    securityLayer: object = Field(default=None, exclude=True, repr=False)
+    keepSniBlank: object = Field(default=None, exclude=True, repr=False)
+    overrideSniFromAddress: object = Field(default=None, exclude=True, repr=False)
+    sni: object = Field(default=None, exclude=True, repr=False)
+    alpn: object = Field(default=None, exclude=True, repr=False)
+    fingerprint: object = Field(default=None, exclude=True, repr=False)
     remark: str
     address: str
     port: int = Field(strict=True, ge=1, le=65535)
@@ -78,8 +85,8 @@ class PreviewProfile(ResourceRef):
     name: str
     inbounds: list[PreviewInbound]
     nodes: list[ResourceRef]
-    # Retained only for an internal digest; never serialized to HTTP or logs.
-    config: dict[str, object]
+    # Only internal digests and allowlisted fields may leave the inventory.
+    config: dict[str, object] = Field(repr=False)
 
 
 def digest(value: object) -> str:

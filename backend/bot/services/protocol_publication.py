@@ -27,7 +27,7 @@ def _version(node: PreviewNode, component: str) -> str | None:
     return value
 
 
-def _entry(profile: PreviewProfile, tag: str) -> dict[str, object] | None:
+def inbound_entry(profile: PreviewProfile, tag: str) -> dict[str, object] | None:
     entries = profile.config.get("inbounds")
     if not isinstance(entries, list):
         return None
@@ -68,7 +68,7 @@ def protocol_options(inventory: PreviewInventory) -> list[ProtocolOptionOut]:
         for inbound in sorted(profile.inbounds, key=lambda i: i.uuid):
             if inbound.uuid not in active or inbound.profileUuid != profile.uuid:
                 continue
-            entry = _entry(profile, inbound.tag)
+            entry = inbound_entry(profile, inbound.tag)
             if not entry or not (protocol := protocol_type(entry)):
                 continue
             stream = entry.get("streamSettings", {})

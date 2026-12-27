@@ -382,6 +382,90 @@ class ResourceCatalogRouteTests(ServiceDatabaseTestCase):
         assert response.status == 403 and self.panel_request.await_count == 5
         assert response.headers["Cache-Control"] == "private, no-store"
 
+    async def test_only_requested_host_settings_are_returned_to_admins_and_refreshed(self) -> None:
+        path = "/api/admin/console/resources/catalog"
+        query = {"line_settings_for": H1}
+        for headers, status in (({}, 401), (self.headers[2], 403)):
+            assert (await self.client.get(path, headers=headers, params=query)).status == status
+        admin = self.headers[1]
+        for bad in ("", "bad", H1 + "&extra=1", H1 + "&line_settings_for=" + H1):
+            response = await self.client.get(path + "?line_settings_for=" + bad, headers=admin)
+            assert response.status == 400
+        self.panel_request.assert_not_awaited()
+        hosts = cast(list[dict[str, object]], self.payloads["/hosts"])
+        hosts[0].update(
+            securityLayer="DEFAULT",
+            keepSniBlank=False,
+            overrideSniFromAddress=False,
+            sni=None,
+            alpn=None,
+            fingerprint=None,
+            mapper={"private": SECRET},
+        )
+        hosts.append(
+            dict(
+                hosts[0],
+                uuid=uid(402),
+                sni="alt.example.test",
+                overrideSniFromAddress=True,
+                address="hk.example.test",
+            )
+        )
+        profile = profile_rows(self.payloads)[0]
+        cast(list[dict[str, object]], profile["inbounds"])[0]["tag"] = "inbound"
+        profile["config"] = {
+            "inbounds": [
+                {
+                    "tag": "inbound",
+                    "protocol": "vless",
+                    "settings": {"key": SECRET},
+                    "streamSettings": {
+                        "network": "ws",
+                        "security": "tls",
+                        "tlsSettings": {
+                            "serverName": "edge.example.test",
+                            "certificates": [SECRET],
+                        },
+                        "wsSettings": {"path": "/" + SECRET},
+                    },
+                }
+            ]
+        }
+        ordinary = await self.client.get(path, headers=admin)
+        assert "line_settings" not in await ordinary.json()
+        assert "edge.example.test" not in await ordinary.text()
+        response = await self.client.get(path, headers=admin, params=query)
+        assert response.headers["Cache-Control"] == "private, no-store"
+        assert (
+            SECRET not in await response.text() and "alt.example.test" not in await response.text()
+        )
+        first = (await response.json())["line_settings"]
+        assert first["host_id"] == H1 and first["sni"]["source"] == "inbound"
+        assert first["sni"]["value"] == "edge.example.test"
+        query["line_settings_for"] = uid(402)
+        response = await self.client.get(path, headers=admin, params=query)
+        assert SECRET not in await response.text()
+        second = (await response.json())["line_settings"]
+        assert second["host_id"] == uid(402) and second["network"]["value"] == "ws"
+        assert second["sni"] == {
+            "source": "address",
+            "value": "hk.example.test",
+            "ignored_value": "alt.example.test",
+            "inbound_value": "edge.example.test",
+            "dynamic": False,
+        }
+        self.payloads["/config-profiles"] = RuntimeError(SECRET)
+        unavailable = await self.client.get(path, headers=admin, params=query)
+        assert (
+            "line_settings" not in await unavailable.json()
+            and SECRET not in await unavailable.text()
+        )
+        assert self.panel_request.await_count == 20
+        async with self.sessions.begin() as session:
+            await session.execute(delete(AccountRole).where(AccountRole.user_id == 1))
+        assert (await self.client.get(path, headers=admin, params=query)).status == 403
+        assert self.panel_request.await_count == 20
+
     async def test_contract_query_rejection_and_no_execute(self) -> None:
         response = await self.client.get(
             "/api/admin/console/resources/catalog",

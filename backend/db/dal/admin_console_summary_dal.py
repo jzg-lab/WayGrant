@@ -5,6 +5,7 @@ from uuid import UUID
 
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.selectable import Subquery
 
 from config.service_periods import as_utc
 from db.dal.admin_console_services_dal import (
@@ -18,17 +19,18 @@ from db.resource_operation_models import ResourceOperation
 from db.service_models import AccountAccessSync, DedicatedExit, ServiceConnection, UserService
 
 
-async def certificate_checks(session: AsyncSession, now: datetime) -> list[dict[str, object]]:
-    """Most recent confirmed publication per host. Only publication evidence, never a live probe."""
+def _latest_publications() -> Subquery:
     op = ResourceOperation
     published = op.request["publication"]
     newest = (op.completed_at.desc(), op.id.desc())
     disabled = op.observation["values"]["is_disabled"].as_boolean()
-    latest = (
+    return (
         select(
             op.target_id,
             op.operation,
             op.completed_at,
+            op.observation["publication_digest"].as_string().label("host_digest"),
+            published["protocol"].as_string().label("protocol"),
             published["node_id"].as_string().label("node_id"),
             published["certificate_expires_at"].as_string().label("expires_at"),
             op.preview["affected_service_ids"].label("services"),
@@ -57,22 +59,59 @@ async def certificate_checks(session: AsyncSession, now: datetime) -> list[dict[
         )
         .subquery()
     )
+
+
+def _expiry(value: object) -> datetime | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        expiry = datetime.fromisoformat(value)
+        return as_utc(expiry) if expiry.tzinfo else None
+    except (ValueError, OverflowError):
+        return None
+
+
+async def published_certificate(
+    session: AsyncSession, host_id: str, host_digest: str, node_id: str, protocol: str
+) -> tuple[datetime, datetime] | None:
+    """Only attach a registration to the exact host read back after its publication."""
+    latest = _latest_publications()
+    row = (
+        await session.execute(
+            select(latest.c.expires_at, latest.c.completed_at).where(
+                latest.c.target_id == host_id,
+                latest.c.rank == 1,
+                latest.c.operation != "host_delete",
+                latest.c.host_digest == host_digest,
+                latest.c.node_id == node_id,
+                latest.c.protocol == protocol,
+            )
+        )
+    ).one_or_none()
+    if row and (expiry := _expiry(row.expires_at)):
+        return expiry, as_utc(row.completed_at)
+    return None
+
+
+async def certificate_checks(session: AsyncSession, now: datetime) -> list[dict[str, object]]:
+    """Most recent confirmed publication per host. Only publication evidence, never a live probe."""
+    latest = _latest_publications()
     checks: list[dict[str, object]] = []
     for row in await session.execute(select(latest).where(latest.c.rank == 1)):
-        if row.disabled or row.operation == "host_delete" or not isinstance(row.expires_at, str):
+        if row.disabled or row.operation == "host_delete":
             continue
         try:
             host_id, node_id = str(UUID(str(row.target_id))), str(UUID(str(row.node_id)))
-            expiry = datetime.fromisoformat(row.expires_at)
         except ValueError:
             continue
-        if expiry.tzinfo is None or expiry > now + timedelta(hours=48):
+        expiry = _expiry(row.expires_at)
+        if expiry is None or expiry > now + timedelta(hours=48):
             continue
         checks.append(
             {
                 "host_id": host_id,
                 "node_id": node_id,
-                "expires_at": as_utc(expiry),
+                "expires_at": expiry,
                 "confirmed_at": as_utc(row.completed_at),
                 "services": len(row.services) if isinstance(row.services, list) else None,
                 "customers": len(row.customers) if isinstance(row.customers, list) else None,

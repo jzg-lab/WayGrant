@@ -16,6 +16,7 @@
   } from "$components/patterns/admin";
   import { copyTextToClipboard } from "$lib/webapp/clipboard";
   import ConsoleResourceRelations from "./ConsoleResourceRelations.svelte";
+  import ConsoleLineSettings from "./ConsoleLineSettings.svelte";
   import type { ApiClient } from "$lib/webapp/publicApi";
   import {
     catalogResources,
@@ -32,6 +33,8 @@
   let {
     plans = "loading",
     api,
+    loading,
+    refreshLine,
     catalog,
     resource,
     kind,
@@ -43,6 +46,8 @@
   }: {
     plans?: GroupPlans;
     api: ApiClient["api"];
+    loading: boolean;
+    refreshLine: (id: string) => Promise<void>;
     catalog: ResourceCatalog;
     resource: CatalogResource;
     kind: ResourceKind;
@@ -181,6 +186,16 @@
     {#if !catalogAvailable(catalog)}
       <p role="status">{at("console_draft_refresh_hint")}</p>
       <ConsoleResourceCatalogStatus {catalog} {at} compact />
+    {/if}
+    {#if kind === "host"}
+      <ConsoleLineSettings
+        {catalog}
+        {resource}
+        {at}
+        {loading}
+        {nodeHref}
+        onrefresh={() => refreshLine(resource.id)}
+      />
     {/if}
     <ConsoleResourceRelations {catalog} {resource} {at} {currentUrl} {routePrefix} />
     {#if kind === "group"}<GroupPlanSummary
