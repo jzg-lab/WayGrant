@@ -58,7 +58,12 @@
             : `${serviceBytes(service.used_bytes)} / ${serviceBytes(service.quota_bytes)}`}
       </strong>
     </div>
-    {#if usage.percent !== null}<progress
+    {#if compact}
+      <div>
+        <span>{t("wa_services_quota")}</span>
+        <strong>{serviceBytes(service.quota_bytes)}</strong>
+      </div>
+    {:else if usage.percent !== null}<progress
         value={usage.percent}
         class:exhausted={usage.remaining === 0}
         class:unconfirmed={Boolean(service.usage_error)}
@@ -73,19 +78,13 @@
     })}</small
   >{/if}
 <dl class="service-facts">
-  <div>
-    <dt>{t("wa_services_quota")}</dt>
-    <dd>{serviceBytes(service.quota_bytes)} · {t(`wa_services_rule_${service.traffic_rule}`)}</dd>
-  </div>
-  <div>
-    <dt>{t("wa_services_expires")}</dt>
-    <dd>
-      {serviceDate(service.expires_at)}{#if serviceExpiringSoon(service, Date.parse(readAt))}<small
-          >{t("wa_services_expiry_reminder")}</small
-        >{/if}
-    </dd>
-  </div>
-  {#if !compact && service.traffic_rule === "monthly"}
+  {#if !compact}
+    <div>
+      <dt>{t("wa_services_quota")}</dt>
+      <dd>{serviceBytes(service.quota_bytes)}</dd>
+    </div>
+  {/if}
+  {#if service.traffic_rule === "monthly"}
     <div>
       <dt>{t("wa_services_next_reset")}</dt>
       <dd data-service-reset>
@@ -99,6 +98,14 @@
       </dd>
     </div>
   {/if}
+  <div>
+    <dt>{t("wa_services_expires")}</dt>
+    <dd>
+      {serviceDate(service.expires_at)}{#if serviceExpiringSoon(service, Date.parse(readAt))}<small
+          >{t("wa_services_expiry_reminder")}</small
+        >{/if}
+    </dd>
+  </div>
   {#if compact && service.resource_type === "dedicated"}<div>
       <dt>{t("wa_services_exit")}</dt>
       <dd>

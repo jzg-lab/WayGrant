@@ -91,9 +91,16 @@ for (const width of [320, 390, 1440]) {
       await expect(unknown.locator("[data-service-remaining]")).toHaveText(
         copy.wa_services_usage_unknown
       );
-      await expect(unknown.locator("progress")).toHaveCount(0);
+      await expect(
+        unknown.getByRole("img", {
+          name: `${copy.wa_services_usage_amount}: ${copy.wa_services_usage_unknown}`,
+        })
+      ).toHaveClass(/unknown/);
       await expect(unknown).toContainText(copy.wa_services_usage_missing);
       const old = cards.nth(1);
+      await expect(old.locator("[data-service-reset]")).toHaveText(
+        copy.wa_services_expires_before_reset
+      );
       await expect(old.locator("[data-service-usage]")).toHaveText("23 GiB");
       await expect(old).toContainText(copy.wa_services_usage_amount_confirmed);
       await expect(old.locator("[data-service-confirmed]")).toContainText("2026-10-22 12:00");

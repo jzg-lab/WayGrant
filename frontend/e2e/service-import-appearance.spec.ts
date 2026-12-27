@@ -37,6 +37,10 @@ for (const [width, language] of [
     const toolbar = page.locator(".services-toolbar");
     const cards = page.locator("[data-service-id]");
     await expect(cards).toHaveCount(2);
+    await expect(cards.first().locator("[data-service-reset]")).toBeVisible();
+    await expect(cards.last().locator("[data-service-reset]")).toHaveCount(0);
+    await expect(cards.first()).toContainText("100 GiB");
+    await expect(cards.last()).toContainText("200 GiB");
     await expect(page.locator("html")).toHaveAttribute("lang", language);
     await expect(page.locator("html")).toHaveCSS("color-scheme", "light");
     await expect(page.locator(".app-shell")).toHaveCSS("--bg", "#f4f7f8");
@@ -71,6 +75,9 @@ for (const [width, language] of [
       await choice.click();
       await expect(page.locator(".profile-name")).toHaveText("Yourouter-" + name);
       await expect(field).toHaveValue(new RegExp(id + "$"));
+      if (width <= 390) {
+        expect(await field.evaluate((input) => input.clientWidth)).toBeGreaterThan(200);
+      }
       await expect(qr).toBeVisible();
       const data = await qr.getAttribute("src");
       expect(data).toMatch(/^data:image\/png/);
@@ -126,6 +133,28 @@ test("quick import does not load a guide and never displays a mismatched or stal
   const dialog = page.getByRole("dialog");
   await expect(dialog.locator(".link-qr-tile img")).toBeVisible();
   await expect(dialog.getByRole("textbox", { name: "导入订阅" })).toHaveValue(/private-service-a$/);
+  await expect(dialog.getByText(fixture.copy.wa_services_on_device)).toBeVisible();
+  await expect(dialog.getByText(fixture.copy.wa_services_scan_other)).toBeVisible();
+  const copyLink = dialog.getByRole("button", {
+    name: fixture.copy.wa_services_copy_link,
+    exact: true,
+  });
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (text: string) => {
+          if (!text.endsWith("private-service-a")) throw new Error("unexpected link");
+        },
+      },
+    });
+  });
+  await copyLink.click();
+  await expect(dialog.getByText(fixture.copy.wa_services_after_copy)).toBeVisible();
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: undefined }));
+  await dialog.getByRole("button", { name: fixture.copy.wa_copied, exact: true }).click();
+  await expect(dialog.getByRole("alert")).toHaveText(fixture.copy.wa_services_copy_manually);
+  await expect(copyLink).toBeVisible();
   expect(calls).toEqual(["/api/services/" + service.id + "/subscription"]);
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);

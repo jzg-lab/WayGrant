@@ -21,7 +21,7 @@
     type ResourcesRoute,
   } from "$lib/admin/consoleResources";
   import ConsoleResourceTopology from "./nodes/ConsoleResourceTopology.svelte";
-  import { TriangleAlert, Search, RefreshCw } from "$components/ui/icons.js";
+  import { TriangleAlert, Search, RefreshCw, Sliders } from "$components/ui/icons.js";
   import ResourcePermissions from "./nodes/ResourcePermissions.svelte";
   import ConsoleResourceCatalogStatus from "./nodes/ConsoleResourceCatalogStatus.svelte";
   import ConsoleResourceCatalogTable from "./nodes/ConsoleResourceCatalogTable.svelte";
@@ -140,13 +140,18 @@
     window.history.pushState(null, "", url);
     currentUrl = url.href;
   }
+  let settingsId = $state("");
   async function closeDetail(refresh = false) {
     const id = route.resourceId;
+    const fromSettings = settingsId === id;
+    settingsId = "";
     navigate({ resourceId: "" });
     if (refresh) await load();
     await tick();
     const trigger = content?.querySelector<HTMLButtonElement>(
-      `[data-resource-id="${CSS.escape(id)}"] button:not(.group-name)`
+      fromSettings
+        ? `[data-line-settings-for="${CSS.escape(id)}"]`
+        : `[data-resource-id="${CSS.escape(id)}"] button:not(.group-name)`
     );
     (trigger ?? content?.querySelector<HTMLInputElement>("input"))?.focus();
   }
@@ -189,6 +194,7 @@
     void load();
     const restore = () => {
       editingGroup = "";
+      settingsId = "";
       view = readView();
       route = readResourcesRoute(window.location.search);
       query = route.query;
@@ -202,6 +208,18 @@
     controller?.abort();
   });
 </script>
+
+{#snippet lineSettings(id: string, name: string)}
+  <AdminButton
+    size="sm"
+    aria-label={`${at("line_settings")} · ${name}`}
+    data-line-settings-for={id}
+    onclick={() => {
+      settingsId = id;
+      navigate({ resourceId: id });
+    }}><Sliders size={15} />{at("line_settings")}</AdminButton
+  >
+{/snippet}
 
 <section
   class="console-resources"
@@ -315,6 +333,7 @@
           onEditGroup={editGroup}
         />
       {:else if table}<ConsoleResourceCatalogTable
+          {lineSettings}
           {plans}
           {currentUrl}
           {routePrefix}
@@ -325,6 +344,7 @@
           {at}
           onOpen={(resourceId) => navigate({ resourceId })}
         />{:else}<ConsoleResourceCards
+          {lineSettings}
           {plans}
           {currentUrl}
           {routePrefix}
@@ -353,6 +373,7 @@
   {#if catalog}<ConsoleResourceCatalogStatus {catalog} {at} compact />{/if}
 </section>
 {#if resource && catalog && !createKind}{#key `${route.kind}:${resource.id}`}<ConsoleResourceDetail
+      openSettings={settingsId === resource.id}
       {loading}
       refreshLine={load}
       {plans}

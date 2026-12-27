@@ -11,6 +11,7 @@
     resource,
     at,
     loading,
+    openSettings,
     onrefresh,
     nodeHref,
   }: {
@@ -18,6 +19,7 @@
     resource: CatalogResource;
     at: ConsoleNodesTranslate;
     loading: boolean;
+    openSettings: boolean;
     onrefresh: () => Promise<void>;
     nodeHref: (id: string) => string;
   } = $props();
@@ -53,12 +55,23 @@
 
 <details
   class="line-settings"
+  open={openSettings}
   ontoggle={(event) => {
     expanded = event.currentTarget.open;
-    if (expanded) void onrefresh();
+    if (!expanded) return;
+    if (openSettings) {
+      const summary = event.currentTarget.querySelector("summary");
+      summary?.focus({ preventScroll: true });
+      summary?.scrollIntoView({ block: "nearest" });
+    }
+    void onrefresh();
   }}
 >
-  <summary>{at("line_settings")} <AdminBadge wrap>{at("line_readonly")}</AdminBadge></summary>
+  <summary
+    >{at("line_settings")}
+    <AdminBadge wrap>{at("line_readonly")}</AdminBadge>
+    {#if !expanded}<span>{at("line_settings_hint")}</span>{/if}
+  </summary>
   {#if expanded}
     <div class="settings-body" aria-busy={loading}>
       <div class="settings-heading">
@@ -72,6 +85,12 @@
           {at(!catalog.observed_panel_version ? "line_version_unknown" : "line_unavailable")}
         </p>
       {:else}
+        {#if line.sni.ignored_value}
+          <p class="priority" role="status">
+            <strong>{at(`line_source_${line.sni.source}`)}</strong>
+            {at("line_sni_priority")}
+          </p>
+        {/if}
         <p class="observation">
           {at("console_resource_observed_version")} · {catalog.observed_panel_version}
           <br />{at("console_resource_observed_at")} · {serviceDate(catalog.observed_at)} · {at(
@@ -121,7 +140,15 @@
                     {/if}
                   </div>
                 </td>
-                <td data-label={at("account_ops_source")}>{at(`line_source_${setting.source}`)}</td>
+                <td data-label={at("account_ops_source")}>
+                  {#if setting.ignored_value || setting.source === "unknown"}
+                    <AdminBadge variant="warning" wrap
+                      >{at(`line_source_${setting.source}`)}</AdminBadge
+                    >
+                  {:else}
+                    {at(`line_source_${setting.source}`)}
+                  {/if}
+                </td>
               </tr>
             {/each}
           </tbody>
@@ -174,12 +201,31 @@
     border-block: 1px solid var(--admin-border);
   }
   summary {
+    scroll-margin-block-start: 12px;
     padding-block: 14px;
     cursor: pointer;
     font-weight: 600;
   }
   summary :global(.admin-badge) {
     margin-inline-start: 6px;
+  }
+  summary span {
+    display: inline-block;
+    margin-inline-start: 10px;
+    color: var(--admin-muted);
+    font-size: 13px;
+    font-weight: 400;
+  }
+  .priority {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    background: var(--warning-soft);
+    color: var(--warning-text);
+    border-inline-start: 3px solid currentColor;
+    padding: 10px 14px;
+    font-size: 14px;
+    line-height: 1.5;
   }
   .settings-body,
   .value {

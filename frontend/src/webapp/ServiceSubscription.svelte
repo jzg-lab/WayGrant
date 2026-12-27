@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
-  import { ChevronRight, LockKeyhole, ScanQrCode, Smartphone } from "$components/ui/icons.js";
+  import { ChevronRight, Copy, LockKeyhole, ScanQrCode, Smartphone } from "$components/ui/icons.js";
   import QrCodeTile from "$components/patterns/webapp/QrCodeTile.svelte";
   import QrImageActions from "$components/patterns/webapp/QrImageActions.svelte";
   import Button from "$components/ui/button.svelte";
@@ -151,13 +151,29 @@
   {/if}
   {#if busy}<p role="status">{t("wa_loading")}</p>{/if}
   {#if url}
+    <div class="link-import">
+      {#if quick}
+        <h3><Copy size={18} />{t("wa_services_on_device")}</h3>
+        <p aria-live="polite" class:copied>
+          {t(copied ? "wa_services_after_copy" : "wa_services_import_hint")}
+        </p>
+      {/if}
+      <CopyLinkField
+        value={url}
+        inputLabel={t("wa_services_subscription")}
+        copyLabel={t(copied ? "wa_copied" : quick ? "wa_services_copy_link" : "wa_copy")}
+        {copied}
+        oncopy={copy}
+      />
+      {#if copyFailed}<p role="alert">{t("wa_services_copy_manually")}</p>{/if}
+      <p>
+        {t("wa_services_profile_name")}
+        <strong class="profile-name" dir="auto">{profileName}</strong>
+      </p>
+    </div>
     {#if quick}
-      <div class="quick-heading">
-        <ScanQrCode size={20} />
-        <strong>{t("wa_services_subscription")}</strong>
-      </div>
-
       <div class="quick-code">
+        <h3><ScanQrCode size={18} />{t("wa_services_scan_other")}</h3>
         <QrImageActions value={url} {t} filename="subscription-qr.png" layout="icon-column">
           {#snippet preview()}
             <QrCodeTile value={url} alt={t("wa_install_qr_alt")} />
@@ -165,21 +181,11 @@
         </QrImageActions>
       </div>
     {/if}
-    <p>
-      {#if quick}{t("wa_services_import_hint")}
-      {/if}
-      {t("wa_services_profile_name")}
-      <strong class="profile-name" dir="auto">{profileName}</strong>
+    <p class="private-note">
+      <LockKeyhole size={15} />{t(
+        quick ? "wa_services_import_private" : "wa_services_subscription_private"
+      )}
     </p>
-    <CopyLinkField
-      value={url}
-      inputLabel={t("wa_services_subscription")}
-      copyLabel={t(copied ? "wa_copied" : "wa_copy")}
-      {copied}
-      oncopy={copy}
-    />
-    {#if copyFailed}<p role="alert">{t("wa_services_copy_manually")}</p>{/if}
-    <p class="private-note"><LockKeyhole size={15} />{t("wa_services_subscription_private")}</p>
     {#if mode === "manual"}
       <p>{t("wa_services_subscription_import")}</p>
       <p>{t("wa_services_subscription_update")}</p>
@@ -220,18 +226,30 @@
     gap: 12px;
     font-size: 14px;
   }
-  .quick-heading,
+  .link-import {
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+  }
+  h3,
   .private-note {
     display: flex;
     align-items: center;
     gap: 8px;
   }
-  .quick-heading {
+  h3 {
+    margin: 0;
     font-size: 16px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+  h3 :global(svg),
+  .copied {
     color: var(--accent-readable);
   }
   .quick-code {
     display: grid;
+    gap: 12px;
     justify-items: center;
     min-width: 0;
     padding: 14px 8px;
@@ -240,6 +258,7 @@
     border-radius: var(--radius-card);
   }
   .private-note {
+    grid-column: 1 / -1;
     align-items: flex-start;
     font-size: 12px;
   }
@@ -285,29 +304,15 @@
     padding-top: 8px;
     margin-bottom: -6px;
   }
-  .connection-page .quick-heading {
-    font-size: 18px;
-    color: var(--text);
-  }
-  .connection-page .quick-heading :global(svg) {
-    color: var(--accent);
+  @media (max-width: 480px) {
+    .link-import :global(.copy-link-field) {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
   @media (min-width: 1024px) {
     .connection-page:has(.quick-code) {
-      grid-template-columns: minmax(240px, 30%) minmax(0, 1fr);
-      grid-template-rows: 1fr auto auto 1fr auto;
+      grid-template-columns: minmax(0, 1fr) minmax(260px, 32%);
       column-gap: clamp(20px, 3vw, 40px);
-      row-gap: 14px;
-    }
-    .connection-page .quick-heading {
-      align-self: end;
-    }
-    .connection-page .private-note {
-      align-self: start;
-    }
-    .connection-page .quick-code {
-      grid-column: 1;
-      grid-row: 1 / 5;
     }
   }
 </style>

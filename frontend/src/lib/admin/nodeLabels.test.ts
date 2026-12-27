@@ -1,9 +1,24 @@
 import { describe, expect, it } from "vitest";
 import { consoleResourceCatalogFixture } from "../webapp/mockApi/consoleResourcePreview";
 import { consoleNodeFixture } from "./consoleNodesFixtures";
-import { adminNodeName, groupEntryLabels, inboundProtocol } from "./nodeLabels";
+import { adminNodeName, groupEntryLabels, inboundProtocol, lineInboundLabel } from "./nodeLabels";
 
 describe("administrator server labels", () => {
+  it("shows the line protocol only from a matching profile and an unambiguous inbound", () => {
+    const catalog = consoleResourceCatalogFixture();
+    const [profile, other] = catalog.profiles;
+    const inbound = profile.inbounds[0];
+    inbound.tag = "hy2-edge";
+    expect(lineInboundLabel(catalog, profile.id, inbound.id)).toBe("VLESS · hy2-edge");
+    expect(lineInboundLabel(catalog, other.id, inbound.id)).toBeNull();
+    inbound.protocol = "other";
+    expect(lineInboundLabel(catalog, profile.id, inbound.id)).toBe("hy2-edge");
+    inbound.protocol = null;
+    expect(lineInboundLabel(catalog, profile.id, inbound.id)).toBe("hy2-edge");
+    profile.inbounds.push({ ...inbound });
+    expect(lineInboundLabel(catalog, profile.id, inbound.id)).toBeNull();
+  });
+
   it("keeps the region, provider and private note in order and skips missing fields", () => {
     expect(
       adminNodeName({

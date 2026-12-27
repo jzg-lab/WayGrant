@@ -8,14 +8,10 @@
   import { navigateConsoleLink } from "$lib/admin/consoleNavigation";
   import { tick } from "svelte";
   import Dialog from "$components/ui/dialog.svelte";
-  import {
-    AdminBadge,
-    AdminButton,
-    AdminTable,
-    AdminCopyableValue,
-  } from "$components/patterns/admin";
+  import { AdminButton, AdminTable, AdminCopyableValue } from "$components/patterns/admin";
   import { copyTextToClipboard } from "$lib/webapp/clipboard";
   import ConsoleResourceRelations from "./ConsoleResourceRelations.svelte";
+  import LineFlags from "./LineFlags.svelte";
   import ConsoleLineSettings from "./ConsoleLineSettings.svelte";
   import type { ApiClient } from "$lib/webapp/publicApi";
   import {
@@ -35,6 +31,7 @@
     api,
     loading,
     refreshLine,
+    openSettings = false,
     catalog,
     resource,
     kind,
@@ -47,6 +44,7 @@
     plans?: GroupPlans;
     api: ApiClient["api"];
     loading: boolean;
+    openSettings?: boolean;
     refreshLine: (id: string) => Promise<void>;
     catalog: ResourceCatalog;
     resource: CatalogResource;
@@ -124,47 +122,30 @@
   {onclose}
 >
   <div class="resource-detail" bind:this={content}>
-    <h3>{resource.name}</h3>
+    <div class="resource-heading">
+      <h3>{resource.name}</h3>
+      {#if kind === "host"}<LineFlags {resource} {at} />{/if}
+    </div>
     {#if kind === "host"}
-      <p>{resource.address ?? at("console_unknown")} · {resource.port ?? at("console_unknown")}</p>
-      <p>{at("console_line_exit_unverified")}</p>
+      <p class="endpoint">
+        {resource.address ?? at("console_unknown")} · {resource.port ?? at("console_unknown")}
+        <span>{at("console_line_exit_unverified")}</span>
+      </p>
       {#if sameInboundHosts.length}
-        <p role="status">{at("console_line_shared_inbound")}</p>
-        <ul>
+        <div class="shared-lines">
+          <span>{at("console_line_shared_inbound")}</span>
           {#each sameInboundHosts as host (host.id)}
-            <li>
-              <a
-                href={resourcesRouteUrl(
-                  currentUrl,
-                  { kind: "host", query: "", resourceId: host.id },
-                  routePrefix
-                ).href}
-                onclick={navigateConsoleLink}>{host.name}</a
-              >
-            </li>
+            <a
+              href={resourcesRouteUrl(
+                currentUrl,
+                { kind: "host", query: "", resourceId: host.id },
+                routePrefix
+              ).href}
+              onclick={navigateConsoleLink}>{host.name}</a
+            >
           {/each}
-        </ul>
+        </div>
       {/if}
-      <div class="resource-flags">
-        <AdminBadge wrap variant={resource.is_disabled === true ? "warning" : "muted"}
-          >{at(
-            resource.is_disabled === null
-              ? "console_rel_state_unknown"
-              : resource.is_disabled
-                ? "console_rel_disabled"
-                : "console_rel_enabled"
-          )}</AdminBadge
-        >
-        <AdminBadge wrap
-          >{at(
-            resource.is_hidden === null
-              ? "console_rel_visibility_unknown"
-              : resource.is_hidden
-                ? "console_rel_hidden"
-                : "console_rel_visible"
-          )}</AdminBadge
-        >
-      </div>
     {/if}
     <div class="resource-preview-trigger">
       <Relationships {api} {at} {routePrefix} target={{ kind, id: resource.id }} />
@@ -177,7 +158,7 @@
         )}</AdminButton
       >
       <AdminButton
-        variant="danger"
+        variant="dangerSoft"
         disabled={kind !== "group" && !catalogAvailable(catalog)}
         data-resource-action="delete"
         onclick={() => (preview = "delete")}>{at(`resource_ops_action_${kind}_delete`)}</AdminButton
@@ -189,6 +170,7 @@
     {/if}
     {#if kind === "host"}
       <ConsoleLineSettings
+        {openSettings}
         {catalog}
         {resource}
         {at}
@@ -341,10 +323,23 @@
   .resource-technical {
     min-width: 0;
   }
-  .resource-flags {
+  .resource-heading,
+  .endpoint,
+  .shared-lines,
+  .resource-preview-trigger {
     display: flex;
+    align-items: center;
+    gap: 8px 12px;
     flex-wrap: wrap;
-    gap: 8px;
+    overflow-wrap: anywhere;
+  }
+  .endpoint span,
+  .shared-lines {
+    font-size: 13px;
+    color: var(--admin-muted);
+  }
+  .resource-preview-trigger :global([data-resource-action="delete"]) {
+    margin-inline-start: auto;
   }
   h3,
   p {
@@ -359,6 +354,6 @@
     display: block;
   }
   a {
-    color: var(--accent);
+    color: var(--accent-readable);
   }
 </style>

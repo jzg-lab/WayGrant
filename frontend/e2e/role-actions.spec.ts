@@ -17,17 +17,23 @@ for (const width of [1440, 390]) {
         await page.goto("/demo/runtime/services?mock=services&delivery=1&theme_preview=dark");
         const cards = page.locator("[data-service-id]");
         await expect(cards).toHaveCount(10);
-        await expect(cards.first().locator("progress")).toHaveClass(/exhausted/);
+        await expect(
+          cards.first().getByRole("img", { name: `${copy.wa_services_usage_amount}: 100.0%` })
+        ).toHaveClass(/danger/);
+        await expect(cards.first().locator("[data-service-remaining]")).toHaveClass(/exhausted/);
         await expect(cards.first().locator("[data-slot=badge]")).toHaveClass(/destructive/);
         const pending = cards.nth(1);
         await expect(pending).toContainText(copy.wa_services_next_pending);
         await expect(pending).toContainText(copy.wa_services_remaining_confirmed);
         await expect(pending.locator("[data-service-remaining]")).toHaveText("77 GiB");
         await expect(pending.locator("[data-service-confirmed]")).toContainText("2026-10-22 12:00");
-        await expect(pending.locator("progress")).toHaveClass(/unconfirmed/);
+        await expect(
+          pending.getByRole("img", { name: `${copy.wa_services_usage_amount}: 23.0%` })
+        ).toHaveClass(/warning/);
         await expect(pending).not.toContainText(copy.wa_services_subscription_update);
         await pending.getByRole("button", { name: copy.wa_services_details, exact: true }).click();
         const dialog = page.getByRole("dialog");
+        await expect(dialog.getByRole("progressbar")).toHaveClass(/unconfirmed/);
         await expect(dialog).toContainText(copy.wa_services_next_pending);
         await expect(dialog.locator(".service-subscription")).toHaveCount(0);
         await dialog

@@ -2,6 +2,51 @@ import { expect, test } from "@playwright/test";
 import { capture, installResources, labels, query } from "./fixtures/resource-operations";
 
 for (const width of [1440, 390]) {
+  test(`line shortcuts open only the requested settings and restore focus at ${width}`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width, height: 880 });
+    const fixture = await installResources(page, "zh-hans");
+    const { catalog, trace } = fixture;
+    const [host] = catalog.hosts;
+    const reads = () => trace.calls.filter((call) => call.path.includes("line_settings_for="));
+    await page.goto(`/demo/runtime/admin/node-resources${query}&resources_kind=host`);
+    const root = page.locator(".console-resources");
+    const shortcut = root.locator(`[data-line-settings-for="${host.id}"]`);
+    const dialog = page.getByRole("dialog");
+    for (const view of ["cards", "table"]) {
+      if (view === "table")
+        await root
+          .getByRole("button", { name: labels("zh-hans")("console_nodes_view_table") })
+          .click();
+      await expect(shortcut).toBeVisible();
+      await expect(shortcut).toHaveAccessibleName(
+        `${labels("zh-hans")("line_settings")} · ${host.name}`
+      );
+      await expect(root).toContainText("VLESS");
+      await capture(page, root, info, view);
+      const before = view === "cards" ? 0 : 1;
+      expect(reads()).toHaveLength(before);
+      await shortcut.press("Enter");
+      await expect(dialog.locator(".line-settings[open] [data-setting=sni]")).toContainText(
+        "edge.example.test"
+      );
+      await expect(dialog.locator(".line-settings summary")).toBeFocused();
+      await expect(dialog.getByRole("heading", { name: host.name, exact: true })).toBeInViewport();
+      expect(reads()).toHaveLength(before + 1);
+      expect(reads().at(-1)?.path).toContain(host.id);
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+      await expect(shortcut).toBeFocused();
+    }
+    await root.locator("[data-resource-id] button").first().click();
+    await expect(dialog.locator(".line-settings summary")).toBeVisible();
+    await expect(dialog.locator(".line-settings[open]")).toHaveCount(0);
+    expect(reads()).toHaveLength(2);
+    expect(fixture.writes()).toHaveLength(0);
+    fixture.finish();
+  });
+
   for (const language of ["zh-hans", "en", "ru"] as const) {
     test(`advanced line settings · ${language} · ${width}`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 950 });
@@ -50,6 +95,7 @@ for (const width of [1440, 390]) {
       await expect(reload).toBeHidden();
       await summary.click();
       await expect(sni).toContainText(other.address);
+      await expect(section.getByRole("status")).toContainText(label("line_sni_priority"));
       await expect(sni).toContainText(label("line_ignored").replace("{value}", "alt.example.test"));
       await expect(sni).toContainText(
         label("line_inherited_value").replace("{value}", "edge.example.test")
@@ -93,6 +139,7 @@ for (const width of [1440, 390]) {
       await expect(section).toContainText("2026-10-24 18:00");
       await expect(section).toContainText("2026-10-24 07:00");
       await expect(section).not.toContainText("alt.example.test");
+      await expect(section).not.toContainText(label("line_sni_priority"));
       await expect(section.locator("[data-setting=fingerprint]")).toContainText(
         label("line_source_unknown")
       );

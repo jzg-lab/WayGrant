@@ -54,7 +54,19 @@ describe("resource catalog presentation", () => {
       props: { catalog, rows, kind: "host", at, onOpen: () => {} },
     }).body;
     for (const row of rows) expect(html).toContain(row.name);
-    for (const text of ["yes", "no", "console_unknown", "hk.example.test", "443", "host-2"])
+    for (const text of [
+      "console_rel_disabled",
+      "console_rel_enabled",
+      "console_rel_hidden",
+      "console_rel_visible",
+      "console_rel_state_unknown",
+      "console_rel_visibility_unknown",
+      "console_rel_inbounds",
+      "VLESS · vless-main",
+      "hk.example.test",
+      "443",
+      "host-2",
+    ])
       expect(html).toContain(text);
   });
 
@@ -106,6 +118,7 @@ describe("resource catalog presentation", () => {
     ])
       expect(html).toContain(`console_rel_${key}`);
     for (const row of rows) expect(html).toContain(`data-resource-id="${row.id}"`);
+    expect(html).toContain("VLESS · vless-main");
   });
 
   it("links known relationships to entity details and preserves incomplete evidence", () => {
@@ -138,6 +151,8 @@ describe("resource catalog presentation", () => {
       "ConsoleResourceCatalogTable.svelte",
       "ConsoleResourceDetail.svelte",
       "ConsoleResourceCards.svelte",
+      "LineFlags.svelte",
+      "ConsoleLineSettings.svelte",
       "GroupReferencedServices.svelte",
     ])
       for (const match of readFileSync(new URL(file, import.meta.url), "utf8").matchAll(

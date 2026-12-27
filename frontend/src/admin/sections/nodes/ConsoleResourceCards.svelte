@@ -1,4 +1,7 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
+  import LineFlags from "./LineFlags.svelte";
+  import { lineInboundLabel } from "$lib/admin/nodeLabels";
   import type { GroupPlans } from "$lib/admin/groupPlans";
   import GroupPlanSummary from "./GroupPlanSummary.svelte";
   import CatalogNodeLinks from "./CatalogNodeLinks.svelte";
@@ -16,6 +19,7 @@
     kind,
     at,
     onOpen,
+    lineSettings,
     onEditGroup,
   }: {
     plans?: GroupPlans;
@@ -26,6 +30,7 @@
     kind: ResourceKind;
     at: ConsoleNodesTranslate;
     onEditGroup: (id: string, remove?: boolean) => void;
+    lineSettings?: Snippet<[string, string]>;
     onOpen: (id: string) => void;
   } = $props();
 </script>
@@ -44,38 +49,25 @@
             onclick={() => onOpen(row.id)}
           />
         </div>
-        <AdminBadge wrap
-          >{at(kind === "group" ? "console_rel_group" : "console_rel_host")}</AdminBadge
-        >
+        {#if kind === "host" && lineSettings}
+          {@render lineSettings(row.id, row.name)}
+        {:else}
+          <AdminBadge wrap
+            >{at(kind === "group" ? "console_rel_group" : "console_rel_host")}</AdminBadge
+          >
+        {/if}
       </header>
       {#if kind === "host"}
         <p class="endpoint">
           {row.address ?? at("console_unknown")} · {row.port ?? at("console_unknown")}
         </p>
-        <div class="flags">
-          <AdminBadge wrap variant={row.is_disabled === true ? "warning" : "muted"}
-            >{at(
-              row.is_disabled === null
-                ? "console_rel_state_unknown"
-                : row.is_disabled
-                  ? "console_rel_disabled"
-                  : "console_rel_enabled"
-            )}</AdminBadge
-          >
-          <AdminBadge wrap
-            >{at(
-              row.is_hidden === null
-                ? "console_rel_visibility_unknown"
-                : row.is_hidden
-                  ? "console_rel_hidden"
-                  : "console_rel_visible"
-            )}</AdminBadge
-          >
-        </div>
+        <LineFlags resource={row} {at} />
       {/if}
       <div class="inbound-tags">
         {#each relations.branches.slice(0, 3) as branch (branch.id)}<span title={branch.id}
-            >{branch.inbound?.tag ?? at("console_unknown")}</span
+            >{(kind === "host"
+              ? lineInboundLabel(catalog, row.profile_id, branch.id)
+              : branch.inbound?.tag) ?? at("console_unknown")}</span
           >{/each}
         {#if relations.branches.length > 3}<span>+{relations.branches.length - 3}</span>{/if}
       </div>
@@ -146,8 +138,7 @@
     white-space: normal;
     overflow-wrap: anywhere;
   }
-  .inbound-tags,
-  .flags {
+  .inbound-tags {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;

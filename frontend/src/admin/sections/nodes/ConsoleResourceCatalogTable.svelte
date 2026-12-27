@@ -1,4 +1,7 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
+  import LineFlags from "./LineFlags.svelte";
+  import { lineInboundLabel } from "$lib/admin/nodeLabels";
   import type { GroupPlans } from "$lib/admin/groupPlans";
   import GroupPlanSummary from "./GroupPlanSummary.svelte";
   import { AdminEntityLink, AdminTable } from "$components/patterns/admin";
@@ -15,6 +18,7 @@
     kind,
     at,
     onOpen,
+    lineSettings,
     onEditGroup,
   }: {
     plans?: GroupPlans;
@@ -25,18 +29,24 @@
     kind: ResourceKind;
     at: ConsoleNodesTranslate;
     onEditGroup?: (id: string, remove?: boolean) => void;
+    lineSettings?: Snippet<[string, string]>;
     onOpen: (id: string) => void;
   } = $props();
+  const inboundHeader = $derived(
+    at(kind === "host" ? "console_rel_inbounds" : "console_nodes_inbounds")
+  );
 </script>
 
 <div class="catalog-table">
   <AdminTable layout="fixed" aria-label={at("console_catalog_title")}>
     <thead
       ><tr>
-        <th>{at("console_resource_name")}</th><th>{at("console_nodes_inbounds")}</th>
+        <th>{at("console_resource_name")}</th><th>{inboundHeader}</th>
         {#if kind === "host"}<th>{at("console_catalog_endpoint")}</th><th
             >{at("console_catalog_host_flags")}</th
-          >{:else if onEditGroup}<th>{at("actions")}</th>{/if}
+          >{#if lineSettings}<th>{at("actions")}</th>{/if}{:else if onEditGroup}<th
+            >{at("actions")}</th
+          >{/if}
       </tr></thead
     >
     <tbody
@@ -60,21 +70,26 @@
                   at("console_unknown")}
               </p>{/if}
           </td>
-          <td data-label={at("console_nodes_inbounds")}
-            >{row.inbound_ids.join(", ") || at("console_resource_none")}</td
-          >
+          <td data-label={inboundHeader}>
+            {#if kind === "host"}
+              {#each row.inbound_ids as id}
+                <div title={id}>
+                  {lineInboundLabel(catalog, row.profile_id, id) ?? at("console_unknown")}
+                </div>
+              {:else}{at("console_resource_none")}{/each}
+            {:else}
+              {row.inbound_ids.join(", ") || at("console_resource_none")}
+            {/if}
+          </td>
           {#if kind === "host"}
             <td data-label={at("console_catalog_endpoint")}
               >{row.address ?? at("console_unknown")}<br />{at("console_catalog_port")}: {row.port ??
                 at("console_unknown")}</td
             >
-            <td data-label={at("console_catalog_host_flags")}
-              >{at("console_resource_disabled")}: {at(
-                row.is_disabled === null ? "console_unknown" : row.is_disabled ? "yes" : "no"
-              )}<br />{at("console_draft_hidden")}: {at(
-                row.is_hidden === null ? "console_unknown" : row.is_hidden ? "yes" : "no"
-              )}</td
-            >
+            <td data-label={at("console_catalog_host_flags")}><LineFlags resource={row} {at} /></td>
+            {#if lineSettings}<td data-label={at("actions")}
+                >{@render lineSettings(row.id, row.name)}</td
+              >{/if}
           {:else if onEditGroup}<td data-label={at("actions")}
               ><GroupActions id={row.id} {at} {onEditGroup} /></td
             >{/if}

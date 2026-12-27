@@ -45,6 +45,17 @@ export function inboundProtocol(inbound: Pick<Inbound, "protocol" | "tag">) {
   }
 }
 
+export function lineInboundLabel(catalog: ResourceCatalog, profileId: string | null, id: string) {
+  const profile = catalog.profiles.find((item) => item.id === profileId);
+  const matches = profile?.inbounds.filter(
+    (item) => item.id === id && item.profile_id === profileId
+  );
+  if (matches?.length !== 1) return null;
+  const [inbound] = matches;
+  const protocol = inbound.protocol && inboundProtocol(inbound);
+  return protocol && protocol !== inbound.tag ? `${protocol} · ${inbound.tag}` : inbound.tag;
+}
+
 export function catalogNodeLabel(
   catalog: ResourceCatalog,
   node: ResourceCatalog["nodes"][number],
